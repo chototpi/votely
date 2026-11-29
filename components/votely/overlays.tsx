@@ -153,7 +153,7 @@ export function AdDialog() {
   };
 
   return (
-    <Dialog open={adOpen} onOpenChange={(open) => !open && !isLoading && closeAd()}>
+    <Dialog open={adOpen} onOpenChange={(open) => !open && closeAd()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Pi rewarded ads</DialogTitle>
@@ -170,7 +170,7 @@ export function AdDialog() {
           <Tv className="mr-2 size-4" aria-hidden="true" />
           {isLoading ? "Loading ad..." : "Watch rewarded ad"}
         </Button>
-        <Button size="lg" variant="outline" onClick={closeAd} disabled={isLoading}>Close</Button>
+        <Button size="lg" variant="outline" onClick={closeAd}>Close</Button>
       </DialogContent>
     </Dialog>
   );

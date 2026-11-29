@@ -14,7 +14,18 @@ export type PiRewardedAdResult = {
 };
 
 let sdkLoadPromise: Promise<void> | null = null;
-let sdkInitPromise: Promise<void> | null = null;
+
+function withTimeout<T>(promise: Promise<T>, label: string, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => {
+      reject(new Error(`${label} timed out. Please close the dialog and try again.`));
+    }, timeoutMs);
+    promise.then(
+      (value) => { window.clearTimeout(timeoutId); resolve(value); },
+      (error) => { window.clearTimeout(timeoutId); reject(error); },
+    );
+  });
+}
 
 async function ensurePiSdk(): Promise<void> {
   if (typeof window === "undefined") throw new Error("Pi Ads are only available in a browser.");
@@ -24,45 +35,41 @@ async function ensurePiSdk(): Promise<void> {
       sdkLoadPromise = new Promise<void>((resolve, reject) => {
         const existing = document.querySelector<HTMLScriptElement>(`script[src="${PI_NETWORK_CONFIG.SDK_URL}"]`);
         const script = existing ?? document.createElement("script");
-        script.src = PI_NETWORK_CONFIG.SDK_URL;
-        script.async = true;
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error("Unable to load the Pi SDK. Please try again."));
-        if (!existing) document.head.appendChild(script);
-      }).catch((error) => {
-        sdkLoadPromise = null;
-        throw error;
-      });
+        const cleanup = () => {
+          script.removeEventListener("load", onLoad);
+          script.removeEventListener("error", onError);
+        };
+        const onLoad = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("Unable to load the Pi SDK. Please refresh the page and try again.")); };
+
+        if (window.Pi) { resolve(); return; }
+        script.addEventListener("load", onLoad, { once: true });
+        script.addEventListener("error", onError, { once: true });
+        if (!existing) {
+          script.src = PI_NETWORK_CONFIG.SDK_URL;
+          script.async = true;
+          document.head.appendChild(script);
+        }
+      }).catch((error) => { sdkLoadPromise = null; throw error; });
     }
-    await sdkLoadPromise;
+    await withTimeout(sdkLoadPromise, "Pi SDK loading", 15000);
   }
 
-  if (!window.Pi) throw new Error("The Pi SDK is unavailable. Please open Votely in Pi Browser.");
-  if (!sdkInitPromise) {
-    sdkInitPromise = window.Pi.init({ version: "2.0", sandbox: PI_NETWORK_CONFIG.SANDBOX }).catch((error) => {
-      sdkInitPromise = null;
-      throw error;
-    });
-  }
-  await sdkInitPromise;
+  if (!window.Pi) throw new Error("The Pi SDK is unavailable. Please open Votely in an updated Pi Browser.");
+  // PiAuthProvider initializes the SDK before sign-in. Avoid calling Pi.init() a second time here.
+  if (!window.Pi.Ads) throw new Error("Pi Ads are not available in this Pi Browser version. Please update Pi Browser.");
 }
 
 export async function showPiRewardedAd(): Promise<PiRewardedAdResult> {
   await ensurePiSdk();
-  if (!window.Pi?.Ads) {
-    throw new Error("Pi Ads are not supported by this Pi Browser version. Please update Pi Browser.");
+  // Pi Browser manages ad preloading internally. Use the basic documented flow first.
+  const result = await withTimeout(
+    window.Pi!.Ads!.showAd("rewarded") as Promise<PiRewardedAdResult>,
+    "Pi rewarded ad",
+    60000,
+  );
+  if (!result || result.type !== "rewarded" || typeof result.result !== "string") {
+    throw new Error("Pi Ads returned an invalid response. Please try again.");
   }
-
-  const readiness = await window.Pi.Ads.isAdReady("rewarded");
-  if (!readiness.ready) {
-    const request = await window.Pi.Ads.requestAd("rewarded");
-    if (request.result === "ADS_NOT_SUPPORTED") {
-      throw new Error("Pi Ads are not supported by this Pi Browser version. Please update Pi Browser.");
-    }
-    if (request.result !== "AD_LOADED") {
-      throw new Error("No rewarded ad is available right now. Please try again later.");
-    }
-  }
-
-  return window.Pi.Ads.showAd("rewarded");
+  return result;
 }
