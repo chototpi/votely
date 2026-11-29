@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Coins, CreditCard, Info, Loader2, ShieldCheck, Tv, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,81 @@ const VT_PACKAGES = [
 ] as const;
 
 export function WalletView() {
-  const { vt, ledger, openAd } = useVotely();
-  const { user, authenticateForPayments } = usePiAuth();
+  const { openAd } = useVotely();
+  const { user, accessToken, authenticateForPayments } = usePiAuth();
   const [purchasingPackage, setPurchasingPackage] = useState<string | null>(null);
+  const [walletSnapshot, setWalletSnapshot] = useState<{
+    balance: string;
+    entries: Array<{ id: string; amount: number; kind: "earn" | "spend"; label: string; at: number }>;
+    ads: { watched: number; dailyLimit: number; remaining: number };
+  } | null>(null);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
+
+  const refreshWallet = useCallback(async () => {
+    if (!user?.uid || !accessToken) {
+      setWalletSnapshot(null);
+      return;
+    }
+    setWalletLoading(true);
+    setWalletError(null);
+    try {
+      const response = await fetch("/api/votely/vt/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: user.uid, accessToken }),
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.error || "Unable to load your Votely wallet.");
+      }
+      setWalletSnapshot({
+        balance: String(result.balance ?? "0"),
+        entries: Array.isArray(result.entries)
+          ? result.entries.map((entry: Record<string, unknown>) => {
+              const amount = Number(entry.amount ?? 0);
+              const createdAt = entry.createdAt ? new Date(String(entry.createdAt)).getTime() : Date.now();
+              return {
+                id: String(entry.id),
+                amount: Math.abs(amount),
+                kind: amount >= 0 ? "earn" as const : "spend" as const,
+                label: String(entry.description || entry.transactionType || "VT transaction"),
+                at: Number.isFinite(createdAt) ? createdAt : Date.now(),
+              };
+            })
+          : [],
+        ads: {
+          watched: Number(result.ads?.watched ?? 0),
+          dailyLimit: Number(result.ads?.dailyLimit ?? 5),
+          remaining: Number(result.ads?.remaining ?? 5),
+        },
+      });
+    } catch (error) {
+      console.error("[Votely Wallet] Failed to load wallet:", error);
+      setWalletError(error instanceof Error ? error.message : "Unable to load your Votely wallet.");
+    } finally {
+      setWalletLoading(false);
+    }
+  }, [user?.uid, accessToken]);
+
+  useEffect(() => {
+    void refreshWallet();
+  }, [refreshWallet]);
+
+  useEffect(() => {
+    const handleRefresh = () => void refreshWallet();
+    window.addEventListener("votely:wallet-refresh", handleRefresh);
+    return () => window.removeEventListener("votely:wallet-refresh", handleRefresh);
+  }, [refreshWallet]);
+
+  const handleOpenAd = () => {
+    if (walletSnapshot && walletSnapshot.ads.remaining <= 0) {
+      toast.info("You have reached today's rewarded ad limit.");
+      return;
+    }
+    openAd();
+  };
 
   const startPurchase = async (item: (typeof VT_PACKAGES)[number]) => {
     if (purchasingPackage) return;
@@ -101,6 +173,7 @@ export function WalletView() {
               console.error("[Votely Payments] Server completion is pending or failed:", result);
               throw new Error(result.error || "The payment is not yet confirmed. Please contact support if Pi was deducted.");
             }
+            await refreshWallet();
             toast.success("VT purchase completed successfully.", {
               description: `${item.amount.toLocaleString()} VT has been credited to your Votely wallet.`,
             });
@@ -144,11 +217,11 @@ export function WalletView() {
             <Coins className="size-4" aria-hidden="true" /> Available balance
           </div>
           <div className="flex items-end gap-2">
-            <span className="font-heading text-5xl font-extrabold tabular-nums tracking-tight sm:text-6xl">{vt.toLocaleString()}</span>
+            <span className="font-heading text-5xl font-extrabold tabular-nums tracking-tight sm:text-6xl">{walletLoading && !walletSnapshot ? "..." : walletSnapshot ? Number(walletSnapshot.balance).toLocaleString() : "—"}</span>
             <span className="pb-1 text-xl font-bold">VT</span>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button size="lg" onClick={openAd} className="w-full sm:w-auto">
+            <Button size="lg" onClick={handleOpenAd} disabled={Boolean(walletSnapshot && walletSnapshot.ads.remaining <= 0)} className="w-full sm:w-auto">
               <Tv className="mr-2 size-5" aria-hidden="true" /> Watch ad · Earn {AD_REWARD} VT
             </Button>
             <Button size="lg" variant="secondary" onClick={() => document.getElementById("buy-vt")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="w-full sm:w-auto">
@@ -168,10 +241,16 @@ export function WalletView() {
             </div>
           </div>
           <div className="rounded-xl bg-secondary px-3 py-2 text-sm sm:text-right">
-            <div className="font-semibold">Daily limit: 5 ads</div>
-            <div className="text-xs text-muted-foreground">Daily usage tracking will be enabled with the backend</div>
+            <div className="font-semibold">Today: {walletSnapshot ? `${walletSnapshot.ads.watched}/${walletSnapshot.ads.dailyLimit}` : "—/5"} ads</div>
+            <div className="text-xs text-muted-foreground">{walletSnapshot ? `${walletSnapshot.ads.remaining} rewards remaining today` : walletLoading ? "Loading daily usage..." : "Sign in to view your daily usage"}</div>
           </div>
         </div>
+        {walletError && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <span>{walletError}</span>
+            <Button size="sm" variant="outline" onClick={() => void refreshWallet()}>Retry</Button>
+          </div>
+        )}
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0" />
           Rewarded ads are displayed by the Pi SDK in Pi Browser. Votely will credit VT only after the backend verifies the ad ID with Pi.
@@ -221,7 +300,7 @@ export function WalletView() {
           <h2 id="activity-heading" className="font-heading text-lg font-bold">Recent activity</h2>
           <span className="text-xs text-muted-foreground">Latest transactions</span>
         </div>
-        {ledger.length === 0 ? (
+        {(walletSnapshot?.entries ?? []).length === 0 ? (
           <div className="flex flex-col items-center rounded-2xl border border-dashed bg-card px-4 py-8 text-center">
             <div className="flex size-11 items-center justify-center rounded-full bg-muted"><CheckCircle2 className="size-5 text-muted-foreground" /></div>
             <p className="mt-3 text-sm font-medium">No transactions yet</p>
@@ -229,7 +308,7 @@ export function WalletView() {
           </div>
         ) : (
           <ul className="flex flex-col divide-y rounded-2xl border bg-card">
-            {ledger.map((entry) => (
+            {(walletSnapshot?.entries ?? []).map((entry) => (
               <li key={entry.id} className="flex items-center gap-3 px-4 py-3">
                 <span aria-hidden="true" className={entry.kind === "earn" ? "flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary" : "flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground"}>
                   {entry.kind === "earn" ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}

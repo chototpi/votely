@@ -95,7 +95,7 @@ export function EarnPromptDrawer() {
 
 export function AdDialog() {
   const { adOpen, closeAd } = useVotely();
-  const { isAuthenticated, login } = usePiAuth();
+  const { isAuthenticated, login, user, accessToken } = usePiAuth();
   const [isLoading, setIsLoading] = useState(false);
 
   const handleShowAd = async () => {
@@ -114,14 +114,42 @@ export function AdDialog() {
       const result = await showPiRewardedAd();
       switch (result.result) {
         case "AD_REWARDED":
-          if (result.adId) {
-            toast.success("Ad completed successfully.", {
-              description: "Your ad is ready for server verification. VT will be credited after verification is connected.",
+          if (!result.adId) {
+            toast.info("The ad finished, but Pi did not return a verifiable ad ID.", {
+              description: "No VT has been credited. Reward eligibility requires Pi Developer Ad Network verification.",
             });
-          } else {
-            toast.info("Ad completed, but rewards are not enabled yet.", {
-              description: "This app must be enabled for the Pi Developer Ad Network before a rewarded ad ID can be verified.",
+            closeAd();
+            break;
+          }
+          if (!user?.uid || !accessToken) {
+            toast.error("Your Pi session is unavailable. Please sign in again. No VT has been credited.");
+            closeAd();
+            break;
+          }
+
+          try {
+            const response = await fetch("/api/votely/vt/reward-ad", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid: user.uid, accessToken, adId: result.adId }),
             });
+            const reward = await response.json().catch(() => ({}));
+            if (!response.ok || reward.success !== true || reward.rewarded !== true) {
+              console.error("[Votely Ads] Reward verification was rejected:", reward);
+              throw new Error(reward.error || "Pi could not verify this rewarded ad.");
+            }
+
+            window.dispatchEvent(new Event("votely:wallet-refresh"));
+            toast.success("Reward verified successfully.", {
+              description: `You received ${reward.earned} VT. Today's progress: ${reward.watched}/${reward.dailyLimit}.`,
+            });
+          } catch (verificationError) {
+            console.error("[Votely Ads] Server verification failed:", verificationError);
+            toast.error(
+              verificationError instanceof Error
+                ? verificationError.message
+                : "Unable to verify the rewarded ad. No VT has been credited.",
+            );
           }
           closeAd();
           break;
