@@ -109,22 +109,13 @@ export function WalletView() {
       return;
     }
 
-    if (!user?.uid) {
-      toast.error("Please sign in with Pi before purchasing VT.");
+    if (!user?.uid || !accessToken) {
+      toast.error("Your Pi session is not ready. Please sign in again.");
       return;
     }
 
     setPurchasingPackage(item.id);
     try {
-      // OAuth Pi Sign-In tokens may authenticate the user without granting the
-      // native Pi SDK's payments scope. Request the payments scope explicitly
-      // before creating a payment, following the ChototPi native SDK flow.
-      if (!accessToken) {
-        toast.info("Your Pi session is not ready. Please sign in again.");
-        setPurchasingPackage(null);
-        return;
-      }
-
       await initializePiSDK();
       if (!window.Pi?.authenticate || !window.Pi?.createPayment) {
         throw new Error("Pi Payments are unavailable in this Pi Browser version. Please update Pi Browser.");
@@ -138,8 +129,9 @@ export function WalletView() {
         throw new Error("Pi did not return a payment-authorized session. Please sign in again.");
       }
       if (paymentAuth.user.uid !== user.uid) {
-        throw new Error("The Pi account authorized for payment does not match the Votely account currently signed in. Please sign out and sign in with the correct Pi account.");
+        throw new Error("The Pi account authorized for payment does not match the Votely account currently signed in.");
       }
+
       const paymentAccessToken = paymentAuth.accessToken;
 
       window.Pi.createPayment(
@@ -156,44 +148,52 @@ export function WalletView() {
         },
         {
           onReadyForServerApproval: async (paymentId: string) => {
-            const response = await fetch("/api/votely/vt/purchase/approve", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                uid: user.uid,
-                accessToken: paymentAccessToken,
-                paymentId,
-                packageId: item.id,
-              }),
-            });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok || !result.success) {
-              console.error("[Votely Payments] Server approval failed:", result);
-              throw new Error(result.error || "The payment could not be approved by the Votely server.");
+            try {
+              const response = await fetch("/api/votely/vt/purchase/approve", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  uid: user.uid,
+                  accessToken: paymentAccessToken,
+                  paymentId,
+                  packageId: item.id,
+                }),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok || !result.success) {
+                console.error("[Votely Payments] Server approval failed:", result);
+                throw new Error(result.error || "The payment could not be approved by the Votely server.");
+              }
+            } catch (err) {
+              setPurchasingPackage(null);
+              throw err;
             }
           },
           onReadyForServerCompletion: async (paymentId: string, txid: string) => {
-            const response = await fetch("/api/votely/vt/purchase/complete", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                uid: user.uid,
-                accessToken: paymentAccessToken,
-                paymentId,
-                txid,
-                packageId: item.id,
-              }),
-            });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok || !result.success || result.credited !== true) {
-              console.error("[Votely Payments] Server completion is pending or failed:", result);
-              throw new Error(result.error || "The payment is not yet confirmed. Please contact support if Pi was deducted.");
+            try {
+              const response = await fetch("/api/votely/vt/purchase/complete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  uid: user.uid,
+                  accessToken: paymentAccessToken,
+                  paymentId,
+                  txid,
+                  packageId: item.id,
+                }),
+              });
+              const result = await response.json().catch(() => ({}));
+              if (!response.ok || !result.success || result.credited !== true) {
+                console.error("[Votely Payments] Server completion is pending or failed:", result);
+                throw new Error(result.error || "The payment is not yet confirmed.");
+              }
+              await refreshWallet();
+              toast.success("VT purchase completed successfully.", {
+                description: `${item.amount.toLocaleString()} VT has been credited to your Votely wallet.`,
+              });
+            } finally {
+              setPurchasingPackage(null);
             }
-            await refreshWallet();
-            toast.success("VT purchase completed successfully.", {
-              description: `${item.amount.toLocaleString()} VT has been credited to your Votely wallet.`,
-            });
-            setPurchasingPackage(null);
           },
           onCancel: (paymentId: string) => {
             console.info("[Votely Payments] Payment cancelled by the user:", paymentId);
@@ -202,26 +202,26 @@ export function WalletView() {
           },
           onError: (error: Error, payment?: PiPaymentDTO) => {
             console.error("[Votely Payments] Pi payment failed:", error, payment);
-            toast.error(error.message || "The Pi payment could not be completed.");
+            toast.error(error?.message || "The Pi payment could not be completed.");
             setPurchasingPackage(null);
           },
         },
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { message?: string; response?: { status?: number; data?: unknown }; config?: { url?: string; method?: string } };
       console.error("[Votely Payments] Pi payment failed:", error);
-
-      console.log("========== PI PAYMENT ERROR ==========");
-      console.log("Message:", error?.message);
-      console.log("Status:", error?.response?.status);
-      console.log("Request URL:", error?.config?.url);
-      console.log("Request Method:", error?.config?.method);
-      console.log("Response Data:", error?.response?.data);
-      console.log("Response Headers:", error?.response?.headers);
-      console.log("======================================");
-      toast.error(error?.message || "The Pi payment could not be started.");
+      console.error("[Votely Payments] Error details:", {
+        message: err?.message,
+        status: err?.response?.status,
+        url: err?.config?.url,
+        method: err?.config?.method,
+        data: err?.response?.data,
+      });
+      toast.error(err?.message || "The Pi payment could not be started.");
       setPurchasingPackage(null);
     }
   };
+
 
   // Recover a pending Pi payment in the same way as ChototPi. The package ID
   // comes from the original payment metadata; the backend still verifies all
