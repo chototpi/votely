@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PI_NETWORK_CONFIG } from "@/lib/system-config";
+import { initializePiSDK } from "@/lib/pi-sdk";
 import type { PiAuthResult, SDKLiteInstance, Product, UserPurchaseBalance } from "@/lib/sdklite-types";
 
 const TOKEN_KEY = "votely_pi_access_token";
@@ -36,17 +37,6 @@ interface PiAuthContextType {
 }
 const PiAuthContext = createContext<PiAuthContextType | undefined>(undefined);
 
-function loadPiSDK(): Promise<void> {
-  if (window.Pi) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = PI_NETWORK_CONFIG.SDK_URL;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Unable to load the Pi SDK. Please try again."));
-    document.head.appendChild(script);
-  });
-}
 
 async function verifyAndSync(token: string): Promise<AuthResult> {
   const response = await fetch("/api/auth/pi", {
@@ -116,9 +106,8 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     if (isPiBrowser) {
       setIsLoading(true);
       try {
-        await loadPiSDK();
+        await initializePiSDK();
         if (!window.Pi) throw new Error("The Pi SDK is not ready in Pi Browser.");
-        await window.Pi.init({ version: "2.0", sandbox: PI_NETWORK_CONFIG.SANDBOX });
         const result: PiAuthResult = await window.Pi.authenticate(
           ["username"],
           (payment) => console.warn("[Votely] Incomplete Pi payment:", payment),
