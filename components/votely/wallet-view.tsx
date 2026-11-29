@@ -1,10 +1,16 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Coins, CreditCard, Info, ShieldCheck, Tv, Wallet as WalletIcon } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Coins, CreditCard, Info, Loader2, ShieldCheck, Tv, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { timeAgo } from "@/lib/votely/format";
 import { AD_REWARD, POST_COST, useVotely, VOTE_COST } from "@/lib/votely/store";
+import { usePiAuth } from "@/contexts/pi-auth-context";
+import { initializePiSDK } from "@/lib/pi-sdk";
+import type { PiPaymentDTO } from "@/lib/sdklite-types";
+
+const VT_PURCHASES_ENABLED = process.env.NEXT_PUBLIC_VOTELY_VT_PURCHASES_ENABLED === "true";
 
 const VT_PACKAGES = [
   { id: "vt-100", amount: 100, price: 1 },
@@ -14,11 +20,109 @@ const VT_PACKAGES = [
 
 export function WalletView() {
   const { vt, ledger, openAd } = useVotely();
+  const { user, authenticateForPayments } = usePiAuth();
+  const [purchasingPackage, setPurchasingPackage] = useState<string | null>(null);
 
-  const startPurchase = (amount: number, price: number) => {
-    toast.info("Pi payments integration is coming soon.", {
-      description: `The ${amount.toLocaleString()} VT package (${price} Pi) will be available after backend integration.`,
-    });
+  const startPurchase = async (item: (typeof VT_PACKAGES)[number]) => {
+    if (purchasingPackage) return;
+    if (!VT_PURCHASES_ENABLED) {
+      toast.info("VT purchases will be enabled after the payment server is deployed.");
+      return;
+    }
+
+    if (!/PiBrowser/i.test(navigator.userAgent)) {
+      toast.error("Pi payments are available in Pi Browser. Please open Votely in Pi Browser.");
+      return;
+    }
+
+    if (!user?.uid) {
+      toast.error("Please sign in with Pi before purchasing VT.");
+      return;
+    }
+
+    setPurchasingPackage(item.id);
+    try {
+      const accessToken = await authenticateForPayments();
+      if (!accessToken) {
+        toast.info("Please complete Pi sign-in and try your purchase again.");
+        setPurchasingPackage(null);
+        return;
+      }
+
+      await initializePiSDK();
+      if (!window.Pi?.createPayment) {
+        throw new Error("Pi Payments are unavailable in this Pi Browser version. Please update Pi Browser.");
+      }
+
+      window.Pi.createPayment(
+        {
+          amount: item.price,
+          memo: `Purchase ${item.amount} VT on Votely`,
+          metadata: {
+            app: "votely",
+            purpose: "vt_purchase",
+            packageId: item.id,
+            vtAmount: item.amount,
+            buyerUid: user.uid,
+          },
+        },
+        {
+          onReadyForServerApproval: async (paymentId: string) => {
+            const response = await fetch("/api/votely/vt/purchase/approve", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                uid: user.uid,
+                accessToken,
+                paymentId,
+                packageId: item.id,
+              }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.success) {
+              console.error("[Votely Payments] Server approval failed:", result);
+              throw new Error(result.error || "The payment could not be approved by the Votely server.");
+            }
+          },
+          onReadyForServerCompletion: async (paymentId: string, txid: string) => {
+            const response = await fetch("/api/votely/vt/purchase/complete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                uid: user.uid,
+                accessToken,
+                paymentId,
+                txid,
+                packageId: item.id,
+              }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.success || result.credited !== true) {
+              console.error("[Votely Payments] Server completion is pending or failed:", result);
+              throw new Error(result.error || "The payment is not yet confirmed. Please contact support if Pi was deducted.");
+            }
+            toast.success("VT purchase completed successfully.", {
+              description: `${item.amount.toLocaleString()} VT has been credited to your Votely wallet.`,
+            });
+            setPurchasingPackage(null);
+          },
+          onCancel: (paymentId: string) => {
+            console.info("[Votely Payments] Payment cancelled by the user:", paymentId);
+            toast.info("Payment cancelled. No VT has been added.");
+            setPurchasingPackage(null);
+          },
+          onError: (error: Error, payment?: PiPaymentDTO) => {
+            console.error("[Votely Payments] Pi payment failed:", error, payment);
+            toast.error(error.message || "The Pi payment could not be completed.");
+            setPurchasingPackage(null);
+          },
+        },
+      );
+    } catch (error) {
+      console.error("[Votely Payments] Unable to start payment:", error);
+      toast.error(error instanceof Error ? error.message : "Unable to start the Pi payment. Please try again.");
+      setPurchasingPackage(null);
+    }
   };
 
   return (
@@ -86,12 +190,18 @@ export function WalletView() {
               {!item.popular && <span className="mb-2 h-6" />}
               <div className="font-heading text-2xl font-extrabold tabular-nums">{item.amount.toLocaleString()} <span className="text-sm font-bold text-muted-foreground">VT</span></div>
               <div className="mt-1 text-sm text-muted-foreground">{item.price} Pi</div>
-              <Button className="mt-4 w-full" variant={item.popular ? "default" : "outline"} onClick={() => startPurchase(item.amount, item.price)}>
-                <CreditCard className="mr-2 size-4" /> Buy package
+              <Button className="mt-4 w-full" variant={item.popular ? "default" : "outline"} onClick={() => void startPurchase(item)} disabled={purchasingPackage !== null || !VT_PURCHASES_ENABLED}>
+                {purchasingPackage === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <CreditCard className="mr-2 size-4" />}
+                {purchasingPackage === item.id ? "Preparing payment..." : VT_PURCHASES_ENABLED ? "Buy package" : "Coming soon"}
               </Button>
             </article>
           ))}
         </div>
+        {!VT_PURCHASES_ENABLED && (
+          <p className="rounded-xl bg-muted/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+            Pi payment interface is ready. Purchases will be enabled after server-side approval and completion APIs are deployed.
+          </p>
+        )}
         <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" /> Purchases will be credited only after the Pi payment is verified and completed by the server. VT cannot be transferred or withdrawn.</p>
       </section>
 

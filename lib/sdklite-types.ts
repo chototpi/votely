@@ -74,6 +74,35 @@ export interface PiAuthResult {
   accessToken: string;
 }
 
+export interface PiPaymentDTO {
+  identifier: string;
+  amount?: number;
+  memo?: string;
+  metadata?: Record<string, unknown>;
+  from_address?: string;
+  to_address?: string;
+  transaction?: { txid?: string; _id?: string } | null;
+  status?: {
+    developer_approved?: boolean;
+    transaction_verified?: boolean;
+    developer_completed?: boolean;
+    cancelled?: boolean;
+  };
+}
+
+export interface PiPaymentCallbacks {
+  onReadyForServerApproval: (paymentId: string) => void | Promise<void>;
+  onReadyForServerCompletion: (paymentId: string, txid: string) => void | Promise<void>;
+  onCancel: (paymentId: string) => void;
+  onError: (error: Error, payment?: PiPaymentDTO) => void;
+}
+
+export interface PiPaymentData {
+  amount: number;
+  memo: string;
+  metadata: Record<string, unknown>;
+}
+
 declare global {
   interface Window {
     SDKLite: {
@@ -90,6 +119,7 @@ declare global {
         } | { type: "interstitial"; result: "AD_CLOSED" | "AD_DISPLAY_ERROR" | "AD_NETWORK_ERROR" | "AD_NOT_AVAILABLE" }>;
       };
       init: (config: { version: string; sandbox?: boolean }) => Promise<void>;
+      createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void;
       authenticate: (
         scopes: string[],
         onIncompletePaymentFound: (payment: unknown) => void,

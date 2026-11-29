@@ -7,7 +7,7 @@ import { usePiAuth } from "@/contexts/pi-auth-context";
 export default function PiOAuthCallbackPage() {
   const router = useRouter();
   const { completeLogin } = usePiAuth();
-  const [message, setMessage] = useState("Đang hoàn tất đăng nhập Pi...");
+  const [message, setMessage] = useState("Completing Pi sign-in...");
 
   useEffect(() => {
     let active = true;
@@ -19,7 +19,7 @@ export default function PiOAuthCallbackPage() {
       window.history.replaceState(null, "", window.location.pathname);
 
       if (error) throw new Error(error === "access_denied" ? "You declined Pi sign-in." : `Pi Sign-In failed:  ${error}`);
-      if (!token || !state) throw new Error("Pi Sign-In không trả về accessToken hoặc state.");
+      if (!token || !state) throw new Error("Pi Sign-In did not return an access token or state.");
       await completeLogin(token, state);
       if (active) router.replace("/");
     };
@@ -37,7 +37,7 @@ export default function PiOAuthCallbackPage() {
         <p className="mt-2 text-sm text-muted-foreground">{message}</p>
         {message !== "Đang hoàn tất đăng nhập Pi..." && (
           <button className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-primary-foreground" onClick={() => router.replace("/")}>
-            Quay lại Votely
+            Return to Votely
           </button>
         )}
       </div>
