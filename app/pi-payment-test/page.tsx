@@ -17,7 +17,7 @@ export default function PiPaymentTestPage() {
   const [busy, setBusy] = useState(false);
 
   const isPiBrowser =
-    typeof navigator !== "undefined" && /PiBrowser/i.test(navigator.userAgent);
+    typeof navigator !== "undefined" && /PiBrowser|Pi Browser/i.test(navigator.userAgent);
 
   async function postJson(
     endpoint: string,

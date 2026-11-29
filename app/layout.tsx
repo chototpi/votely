@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Bricolage_Grotesque } from "next/font/google";
 import { AppWrapper } from "@/components/app-wrapper";
+import { PiSdkLoader } from "@/components/pi-sdk-loader";
 import "./globals.css";
 
 const headingFont = Bricolage_Grotesque({
@@ -41,6 +42,7 @@ html {
         `}</style>
       </head>
       <body className={headingFont.variable}>
+        <PiSdkLoader />
         <AppWrapper>{children}</AppWrapper>
       </body>
     </html>
