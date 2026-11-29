@@ -114,13 +114,6 @@ export function AdDialog() {
       const result = await showPiRewardedAd();
       switch (result.result) {
         case "AD_REWARDED":
-          if (!result.adId) {
-            toast.info("The ad finished, but Pi did not return a verifiable ad ID.", {
-              description: "No VT has been credited. Reward eligibility requires Pi Developer Ad Network verification.",
-            });
-            closeAd();
-            break;
-          }
           if (!user?.uid || !accessToken) {
             toast.error("Your Pi session is unavailable. Please sign in again. No VT has been credited.");
             closeAd();
@@ -128,10 +121,14 @@ export function AdDialog() {
           }
 
           try {
+            // Temporary mode: Pi has signaled AD_REWARDED, but Ads Network
+            // approval is pending and no verifiable adId may be available.
+            // claimId provides request idempotency only; it is NOT proof of an ad.
+            const claimId = crypto.randomUUID();
             const response = await fetch("/api/votely/vt/reward-ad", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ uid: user.uid, accessToken, adId: result.adId }),
+              body: JSON.stringify({ uid: user.uid, accessToken, claimId }),
             });
             const reward = await response.json().catch(() => ({}));
             if (!response.ok || reward.success !== true || reward.rewarded !== true) {
@@ -140,7 +137,7 @@ export function AdDialog() {
             }
 
             window.dispatchEvent(new Event("votely:wallet-refresh"));
-            toast.success("Reward verified successfully.", {
+            toast.success("You completed the ad and received your VT reward.", {
               description: `You received ${reward.earned} VT. Today's progress: ${reward.watched}/${reward.dailyLimit}.`,
             });
           } catch (verificationError) {
@@ -186,13 +183,13 @@ export function AdDialog() {
         <DialogHeader>
           <DialogTitle>Pi rewarded ads</DialogTitle>
           <DialogDescription>
-            Watch a rewarded ad to earn {AD_REWARD} VT. Rewards are added only after Votely verifies the ad with Pi.
+            Watch a rewarded ad to earn {AD_REWARD} VT. Temporary rewards are based on the Pi SDK completion signal while Votely awaits Ads Network approval.
           </DialogDescription>
         </DialogHeader>
         <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-xl bg-secondary px-5 text-center">
           <Tv className="size-9 text-primary" aria-hidden="true" />
           <span className="text-sm font-semibold text-secondary-foreground">Ready to watch a Pi rewarded ad?</span>
-          <span className="text-xs text-muted-foreground">Ads are displayed by the official Pi SDK inside Pi Browser.</span>
+          <span className="text-xs text-muted-foreground">Ads are displayed by the Pi SDK inside Pi Browser. Temporary rewards are not independently verified by Pi.</span>
         </div>
         <Button size="lg" onClick={handleShowAd} disabled={isLoading}>
           <Tv className="mr-2 size-4" aria-hidden="true" />
