@@ -120,6 +120,7 @@ declare global {
       };
       init: (config: { version: string; sandbox?: boolean }) => Promise<void>;
       createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void;
+      getCurrentPayment?: () => Promise<PiPaymentDTO | null>;
       authenticate: (
         scopes: string[],
         onIncompletePaymentFound: (payment: unknown) => void,

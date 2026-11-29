@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Coins, CreditCard, Info, Loader2, ShieldCheck, Tv, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ const VT_PACKAGES = [
 
 export function WalletView() {
   const { openAd } = useVotely();
-  const { user, accessToken, authenticateForPayments } = usePiAuth();
+  const { user, accessToken } = usePiAuth();
+  const pendingRecoveryStarted = useRef<string | null>(null);
   const [purchasingPackage, setPurchasingPackage] = useState<string | null>(null);
   const [walletSnapshot, setWalletSnapshot] = useState<{
     balance: string;
@@ -115,9 +116,10 @@ export function WalletView() {
 
     setPurchasingPackage(item.id);
     try {
-      const accessToken = await authenticateForPayments();
+      // Match the ChototPi flow: authenticate during sign-in, then reuse the
+      // already backend-verified access token for the payment callbacks.
       if (!accessToken) {
-        toast.info("Please complete Pi sign-in and try your purchase again.");
+        toast.info("Your Pi session is not ready. Please sign in again.");
         setPurchasingPackage(null);
         return;
       }
@@ -203,8 +205,65 @@ export function WalletView() {
       console.log("Response Data:", error?.response?.data);
       console.log("Response Headers:", error?.response?.headers);
       console.log("======================================");
+      toast.error(error?.message || "The Pi payment could not be started.");
+      setPurchasingPackage(null);
     }
   };
+
+  // Recover a pending Pi payment in the same way as ChototPi. The package ID
+  // comes from the original payment metadata; the backend still verifies all
+  // payment details before crediting VT.
+  useEffect(() => {
+    if (!user?.uid || !accessToken || !/PiBrowser/i.test(navigator.userAgent)) return;
+    if (pendingRecoveryStarted.current === user.uid) return;
+    pendingRecoveryStarted.current = user.uid;
+
+    void (async () => {
+      try {
+        await initializePiSDK();
+        const payment = await window.Pi?.getCurrentPayment?.();
+        if (!payment?.identifier) return;
+
+        const metadata = payment.metadata ?? {};
+        const packageId = typeof metadata.packageId === "string" ? metadata.packageId : "";
+        const buyerUid = typeof metadata.buyerUid === "string" ? metadata.buyerUid : "";
+        const validPackage = VT_PACKAGES.find((item) => item.id === packageId);
+        if (!validPackage || buyerUid !== user.uid) {
+          console.warn("[Votely Payments] Pending payment does not match this account or a known VT package.");
+          return;
+        }
+
+        const txid = payment.transaction?.txid;
+        if (txid) {
+          const response = await fetch("/api/votely/vt/purchase/complete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uid: user.uid, accessToken, paymentId: payment.identifier, txid, packageId }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.success || result.credited !== true) {
+            throw new Error(result.error || "Pending payment completion is awaiting verification.");
+          }
+          await refreshWallet();
+          toast.success("Your pending VT payment has been recovered.");
+        } else {
+          const response = await fetch("/api/votely/vt/purchase/approve", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uid: user.uid, accessToken, paymentId: payment.identifier, packageId }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.success) {
+            throw new Error(result.error || "Pending payment approval could not be completed.");
+          }
+          toast.info("A pending Pi payment was found and its approval was checked.");
+        }
+      } catch (error) {
+        console.error("[Votely Payments] Pending payment recovery failed:", error);
+        toast.error(error instanceof Error ? error.message : "Unable to recover the pending Pi payment.");
+      }
+    })();
+  }, [user?.uid, accessToken, refreshWallet]);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-7 pb-8">

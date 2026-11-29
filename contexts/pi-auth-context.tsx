@@ -34,7 +34,6 @@ interface PiAuthContextType {
   completeLogin: (token: string, expectedState?: string | null) => Promise<void>;
   logout: () => void;
   reinitialize: () => Promise<void>;
-  authenticateForPayments: () => Promise<string | null>;
 }
 const PiAuthContext = createContext<PiAuthContextType | undefined>(undefined);
 
@@ -134,24 +133,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     window.location.assign(url.toString());
   }, [acceptToken]);
 
-  const authenticateForPayments = useCallback(async (): Promise<string | null> => {
-    if (typeof window === "undefined") return null;
 
-    if (!/PiBrowser/i.test(navigator.userAgent)) {
-      await login();
-      return null;
-    }
-
-    await initializePiSDK();
-    if (!window.Pi) throw new Error("The Pi SDK is not available in Pi Browser.");
-
-    const result = await window.Pi.authenticate(
-      ["username", "payments"],
-      (payment) => console.warn("[Votely] Incomplete Pi payment detected:", payment),
-    );
-    await acceptToken(result.accessToken);
-    return result.accessToken;
-  }, [acceptToken, login]);
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -234,8 +216,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     completeLogin,
     logout,
     reinitialize,
-    authenticateForPayments,
-  }), [user, accessToken, isLoading, authMessage, hasError, login, completeLogin, logout, reinitialize, authenticateForPayments]);
+  }), [user, accessToken, isLoading, authMessage, hasError, login, completeLogin, logout, reinitialize]);
 
   return <PiAuthContext.Provider value={value}>{children}</PiAuthContext.Provider>;
 }
