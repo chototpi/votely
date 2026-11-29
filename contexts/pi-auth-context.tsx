@@ -43,7 +43,7 @@ function loadPiSDK(): Promise<void> {
     script.src = PI_NETWORK_CONFIG.SDK_URL;
     script.async = true;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Không tải được Pi SDK. Vui lòng thử lại."));
+    script.onerror = () => reject(new Error("Unable to load the Pi SDK. Please try again."));
     document.head.appendChild(script);
   });
 }
@@ -56,7 +56,7 @@ async function verifyAndSync(token: string): Promise<AuthResult> {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.success) {
-    throw new Error(data.error || "Không thể xác minh tài khoản Pi.");
+    throw new Error(data.error || "Unable to verify your Pi account.");
   }
   return data;
 }
@@ -71,10 +71,10 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   const acceptToken = useCallback(async (token: string) => {
     setIsLoading(true);
     setHasError(false);
-    setAuthMessage("Đang xác minh tài khoản Pi...");
+    setAuthMessage("Verifying your Pi account...");
     try {
       const result = await verifyAndSync(token);
-      if (!result.user) throw new Error("Backend không trả về thông tin người dùng.");
+      if (!result.user) throw new Error("The backend did not return user information.");
       localStorage.setItem(TOKEN_KEY, token);
       localStorage.setItem(USER_KEY, JSON.stringify(result.user));
       localStorage.setItem(VERIFIED_AT_KEY, String(Date.now()));
@@ -88,7 +88,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       setAccessToken(null);
       setUser(null);
       setHasError(true);
-      setAuthMessage(error instanceof Error ? error.message : "Đăng nhập thất bại.");
+      setAuthMessage(error instanceof Error ? error.message : "Sign-in failed.");
       throw error;
     } finally {
       setIsLoading(false);
@@ -100,7 +100,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       const storedState = sessionStorage.getItem(OAUTH_STATE_KEY);
       sessionStorage.removeItem(OAUTH_STATE_KEY);
       if (!storedState || expectedState !== storedState) {
-        throw new Error("Xác thực OAuth không hợp lệ (state không khớp).");
+        throw new Error("Invalid OAuth authentication state.");
       }
     }
     await acceptToken(token);
@@ -117,7 +117,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(true);
       try {
         await loadPiSDK();
-        if (!window.Pi) throw new Error("Pi SDK chưa sẵn sàng trong Pi Browser.");
+        if (!window.Pi) throw new Error("The Pi SDK is not ready in Pi Browser.");
         await window.Pi.init({ version: "2.0", sandbox: PI_NETWORK_CONFIG.SANDBOX });
         const result: PiAuthResult = await window.Pi.authenticate(
           ["username"],
@@ -127,7 +127,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         setIsLoading(false);
         setHasError(true);
-        setAuthMessage(error instanceof Error ? error.message : "Đăng nhập Pi thất bại.");
+        setAuthMessage(error instanceof Error ? error.message : "Pi sign-in failed.");
       }
       return;
     }
@@ -191,7 +191,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     }
     verifyAndSync(token).then((result) => {
       if (cancelled) return;
-      if (!result.user) throw new Error("Thông tin tài khoản không hợp lệ.");
+      if (!result.user) throw new Error("Invalid account information.");
       setUser(result.user);
       setAccessToken(token);
       localStorage.setItem(USER_KEY, JSON.stringify(result.user));
@@ -204,7 +204,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       setAccessToken(null);
       setUser(null);
       setHasError(true);
-      setAuthMessage(error instanceof Error ? error.message : "Phiên Pi đã hết hạn. Vui lòng đăng nhập lại.");
+      setAuthMessage(error instanceof Error ? error.message : "Your Pi session has expired. Please sign in again.");
     }).finally(() => {
       if (!cancelled) setIsLoading(false);
     });

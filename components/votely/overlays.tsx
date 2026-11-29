@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Check, Coins, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +19,9 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { AD_REWARD, useVotely } from "@/lib/votely/store";
+import { usePiAuth } from "@/contexts/pi-auth-context";
+import { showPiRewardedAd } from "@/lib/pi-ads";
+import { toast } from "sonner";
 
 export function VoteConfirmDrawer() {
   const { pendingVote, pollsById, confirmVote, cancelVote } = useVotely();
@@ -92,22 +95,82 @@ export function EarnPromptDrawer() {
 
 export function AdDialog() {
   const { adOpen, closeAd } = useVotely();
+  const { isAuthenticated, login } = usePiAuth();
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleShowAd = async () => {
+    if (!isAuthenticated) {
+      toast.error("Please sign in with Pi before watching a rewarded ad.");
+      void login();
+      return;
+    }
+    if (!/PiBrowser/i.test(navigator.userAgent)) {
+      toast.error("Rewarded ads are available in Pi Browser. Please open Votely in Pi Browser.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const result = await showPiRewardedAd();
+      switch (result.result) {
+        case "AD_REWARDED":
+          if (result.adId) {
+            toast.success("Ad completed successfully.", {
+              description: "Your ad is ready for server verification. VT will be credited after verification is connected.",
+            });
+          } else {
+            toast.info("Ad completed, but rewards are not enabled yet.", {
+              description: "This app must be enabled for the Pi Developer Ad Network before a rewarded ad ID can be verified.",
+            });
+          }
+          closeAd();
+          break;
+        case "AD_CLOSED":
+          toast.info("The ad was closed before completion. No reward was earned.");
+          break;
+        case "AD_NOT_AVAILABLE":
+          toast.error("No rewarded ad is available right now. Please try again later.");
+          break;
+        case "AD_DISPLAY_ERROR":
+          toast.error("The rewarded ad could not be displayed. Please try again.");
+          break;
+        case "AD_NETWORK_ERROR":
+          toast.error("A network error interrupted the ad. Please check your connection.");
+          break;
+        case "ADS_NOT_SUPPORTED":
+          toast.error("Pi Ads are not supported by this Pi Browser version. Please update Pi Browser.");
+          break;
+        case "USER_UNAUTHENTICATED":
+          toast.error("Your Pi session is not authenticated. Please sign in again.");
+          break;
+      }
+    } catch (error) {
+      console.error("[Votely Ads] Failed to show rewarded ad:", error);
+      toast.error(error instanceof Error ? error.message : "Unable to show a rewarded ad. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
-    <Dialog open={adOpen} onOpenChange={(open) => !open && closeAd()}>
+    <Dialog open={adOpen} onOpenChange={(open) => !open && !isLoading && closeAd()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Pi rewarded ads</DialogTitle>
           <DialogDescription>
-            Rewarded ads will open through the official Pi SDK. VT is credited only after the server verifies the ad with Pi.
+            Watch a rewarded ad to earn {AD_REWARD} VT. Rewards are added only after Votely verifies the ad with Pi.
           </DialogDescription>
         </DialogHeader>
         <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-xl bg-secondary px-5 text-center">
           <Tv className="size-9 text-primary" aria-hidden="true" />
-          <span className="text-sm font-semibold text-secondary-foreground">Pi Ads connection is being prepared</span>
-          <span className="text-xs text-muted-foreground">No simulated ad or automatic VT reward is used.</span>
+          <span className="text-sm font-semibold text-secondary-foreground">Ready to watch a Pi rewarded ad?</span>
+          <span className="text-xs text-muted-foreground">Ads are displayed by the official Pi SDK inside Pi Browser.</span>
         </div>
-        <Button size="lg" variant="outline" onClick={closeAd}>Close</Button>
+        <Button size="lg" onClick={handleShowAd} disabled={isLoading}>
+          <Tv className="mr-2 size-4" aria-hidden="true" />
+          {isLoading ? "Loading ad..." : "Watch rewarded ad"}
+        </Button>
+        <Button size="lg" variant="outline" onClick={closeAd} disabled={isLoading}>Close</Button>
       </DialogContent>
     </Dialog>
   );

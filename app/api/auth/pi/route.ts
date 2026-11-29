@@ -53,6 +53,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("[Votely Pi auth]", error);
-    return NextResponse.json({ success: false, error: "Không thể kết nối máy chủ xác thực Votely." }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Unable to connect to the Votely authentication server." }, { status: 500 });
   }
 }

@@ -16,8 +16,8 @@ export function WalletView() {
   const { vt, ledger, openAd } = useVotely();
 
   const startPurchase = (amount: number, price: number) => {
-    toast.info("Thanh toán Pi đang được hoàn thiện", {
-      description: `Gói ${amount.toLocaleString()} VT (${price} Pi) sẽ được kết nối với Pi Payments ở bước backend.`,
+    toast.info("Pi payments integration is coming soon.", {
+      description: `The ${amount.toLocaleString()} VT package (${price} Pi) will be available after backend integration.`,
     });
   };
 
@@ -64,13 +64,13 @@ export function WalletView() {
             </div>
           </div>
           <div className="rounded-xl bg-secondary px-3 py-2 text-sm sm:text-right">
-            <div className="font-semibold">Daily limit: 5 VT</div>
-            <div className="text-xs text-muted-foreground">Usage counter connects to the server next</div>
+            <div className="font-semibold">Daily limit: 5 ads</div>
+            <div className="text-xs text-muted-foreground">Daily usage tracking will be enabled with the backend</div>
           </div>
         </div>
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0" />
-          Ad availability and reward eligibility are verified by Pi and Votely's backend. No VT is granted by simply opening or watching a simulated screen.
+          Rewarded ads are displayed by the Pi SDK in Pi Browser. Votely will credit VT only after the backend verifies the ad ID with Pi.
         </div>
       </section>
 

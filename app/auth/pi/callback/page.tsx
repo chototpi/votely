@@ -18,13 +18,13 @@ export default function PiOAuthCallbackPage() {
       const error = params.get("error");
       window.history.replaceState(null, "", window.location.pathname);
 
-      if (error) throw new Error(error === "access_denied" ? "Bạn đã từ chối đăng nhập Pi." : `Pi Sign-In gặp lỗi: ${error}`);
+      if (error) throw new Error(error === "access_denied" ? "You declined Pi sign-in." : `Pi Sign-In failed:  ${error}`);
       if (!token || !state) throw new Error("Pi Sign-In không trả về accessToken hoặc state.");
       await completeLogin(token, state);
       if (active) router.replace("/");
     };
     finish().catch((error) => {
-      if (active) setMessage(error instanceof Error ? error.message : "Đăng nhập Pi thất bại.");
+      if (active) setMessage(error instanceof Error ? error.message : "Pi sign-in failed.");
     });
     return () => { active = false; };
   }, [completeLogin, router]);
