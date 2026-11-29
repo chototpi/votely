@@ -34,8 +34,24 @@ export async function showPiRewardedAd(): Promise<PiRewardedAdResult> {
     throw new Error("Pi Ads are not available in this Pi Browser version. Please update Pi Browser.");
   }
 
+  const ads = window.Pi.Ads;
+  const readiness = await withTimeout(
+    ads.isAdReady("rewarded"),
+    "Pi rewarded ad availability check", 15000,
+  );
+
+  if (!readiness.ready) {
+    const request = await withTimeout(
+      ads.requestAd("rewarded"),
+      "Pi rewarded ad request", 30000,
+    );
+    if (request.result !== "AD_LOADED") {
+      throw new Error("No rewarded ad is available right now. Please try again later.");
+    }
+  }
+
   const result = await withTimeout(
-    window.Pi.Ads.showAd("rewarded") as Promise<PiRewardedAdResult>,
+    ads.showAd("rewarded") as Promise<PiRewardedAdResult>,
     "Pi rewarded ad", 60000,
   );
 
