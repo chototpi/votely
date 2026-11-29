@@ -1,4 +1,4 @@
-import { initializePiSDK } from "@/lib/pi-sdk";
+import { initializePiAds } from "@/lib/pi-sdk";
 
 export type PiRewardedAdResult = {
   type: "rewarded";
@@ -28,7 +28,7 @@ function withTimeout<T>(promise: Promise<T>, label: string, timeoutMs: number): 
 export async function showPiRewardedAd(): Promise<PiRewardedAdResult> {
   // Important: a restored local session does not run Pi.authenticate(), so the
   // SDK must still be initialized here before calling any Pi SDK method.
-  await withTimeout(initializePiSDK(), "Pi SDK initialization", 15000);
+  await withTimeout(initializePiAds(), "Pi Ads initialization", 15000);
 
   if (!window.Pi?.Ads) {
     throw new Error("Pi Ads are not available in this Pi Browser version. Please update Pi Browser.");

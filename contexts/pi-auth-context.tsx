@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PI_NETWORK_CONFIG } from "@/lib/system-config";
 import { initializePiSDK } from "@/lib/pi-sdk";
-import type { PiAuthResult, SDKLiteInstance, Product, UserPurchaseBalance } from "@/lib/sdklite-types";
+import type { PiAuthResult } from "@/lib/pi-platform-types";
 
 const TOKEN_KEY = "votely_pi_access_token";
 const USER_KEY = "votely_pi_user";
@@ -27,9 +27,6 @@ interface PiAuthContextType {
   hasError: boolean;
   user: VotelyUser | null;
   accessToken: string | null;
-  sdk: SDKLiteInstance | null;
-  products: Product[] | null;
-  restoredPurchases: UserPurchaseBalance[] | null;
   login: () => Promise<void>;
   completeLogin: (token: string, expectedState?: string | null) => Promise<void>;
   logout: () => void;
@@ -209,9 +206,6 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     hasError,
     user,
     accessToken,
-    sdk: null,
-    products: null,
-    restoredPurchases: null,
     login,
     completeLogin,
     logout,

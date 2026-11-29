@@ -1,9 +1,9 @@
-# Votely – Pi Sign-In setup
+# Votely – Pi Mainnet Sign-In setup
 
 ## Implemented
 - Public browsing remains available without signing in.
 - Manual Pi login button.
-- Pi Browser login uses `Pi.init()` + `Pi.authenticate(["username"])`.
+- Pi Browser login uses the official Pi Platform JavaScript SDK: `Pi.init({ version: "2.0", sandbox: false })` + `Pi.authenticate(["username", "payments"])`.
 - Ordinary browsers use Pi Sign-In OAuth implicit flow and verify the returned `state`.
 - Both login paths send the access token to the Next.js server route `/api/auth/pi`.
 - The Next.js route signs a server-to-server HMAC request to the existing DirectAdmin route `/api/votely/sync-user`.
@@ -33,4 +33,4 @@ Pi Sign-In OAuth currently returns its token in the URL fragment. The callback c
 - Polls, votes, comments, VT ledger, and wallet state are still browser-local demo state. The current DirectAdmin backend only exposes account sync and VT balance/history; it does not yet expose the full Poll/Vote/Comment APIs.
 - Rewarded ads are not connected to a verified ad provider; the demo ad dialog no longer credits VT.
 - Voting is free pending a final product decision. Creating a poll still uses the existing 1 VT UI rule, but its transaction is currently local/demo only and is not yet authoritative.
-- SDKLite products/ads are not initialized by this login implementation; those features need a separate provider integration.
+- Votely is a standalone Pi Mainnet application, not a Pi App Studio application. Authentication and payments use the official `https://sdk.minepi.com/pi-sdk.js` API directly through `window.Pi`. No SDKLite runtime, types, or payment wrapper is included. Pi Ads is loaded separately from `https://sdk.minepi.com/pi-ads.js` only when a rewarded-ad feature is requested.

@@ -1,4 +1,4 @@
-# Votely Pi Payments - Frontend Integration
+# Votely Pi Mainnet Payments - Frontend Integration
 
 ## Packages
 - `vt-100`: 100 VT for 1 Pi
@@ -12,8 +12,8 @@ Set this only after the DirectAdmin payment endpoints have been deployed and tes
 
 Until then, purchase buttons remain disabled to prevent creating Pi payments that cannot receive server-side approval/completion.
 
-## Pi authentication
-The frontend now requests the `username` and `payments` scopes in both Pi Browser authentication and OAuth sign-in.
+## Pi Platform SDK authentication
+Votely uses the official Pi Platform JavaScript SDK directly (`https://sdk.minepi.com/pi-sdk.js`) with Mainnet configuration (`sandbox: false`). In Pi Browser, the payment flow obtains a native SDK session with `Pi.authenticate(["username", "payments"], onIncompletePaymentFound)` before calling `Pi.createPayment()`. The app does not use Pi App Studio or SDKLite. OAuth sign-in remains the ordinary-browser login path; it is not treated as a substitute for the native Pi Browser payments authorization.
 
 ## Vercel proxy endpoints
 The frontend uses these same-origin routes:
