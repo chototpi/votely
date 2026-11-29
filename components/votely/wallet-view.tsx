@@ -192,10 +192,17 @@ export function WalletView() {
           },
         },
       );
-    } catch (error) {
-      console.error("[Votely Payments] Unable to start payment:", error);
-      toast.error(error instanceof Error ? error.message : "Unable to start the Pi payment. Please try again.");
-      setPurchasingPackage(null);
+    } catch (error: any) {
+      console.error("[Votely Payments] Pi payment failed:", error);
+
+      console.log("========== PI PAYMENT ERROR ==========");
+      console.log("Message:", error?.message);
+      console.log("Status:", error?.response?.status);
+      console.log("Request URL:", error?.config?.url);
+      console.log("Request Method:", error?.config?.method);
+      console.log("Response Data:", error?.response?.data);
+      console.log("Response Headers:", error?.response?.headers);
+      console.log("======================================");
     }
   };
 
