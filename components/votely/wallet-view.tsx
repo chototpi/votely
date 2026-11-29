@@ -116,8 +116,9 @@ export function WalletView() {
 
     setPurchasingPackage(item.id);
     try {
-      // Match the ChototPi flow: authenticate during sign-in, then reuse the
-      // already backend-verified access token for the payment callbacks.
+      // OAuth Pi Sign-In tokens may authenticate the user without granting the
+      // native Pi SDK's payments scope. Request the payments scope explicitly
+      // before creating a payment, following the ChototPi native SDK flow.
       if (!accessToken) {
         toast.info("Your Pi session is not ready. Please sign in again.");
         setPurchasingPackage(null);
@@ -125,9 +126,21 @@ export function WalletView() {
       }
 
       await initializePiSDK();
-      if (!window.Pi?.createPayment) {
+      if (!window.Pi?.authenticate || !window.Pi?.createPayment) {
         throw new Error("Pi Payments are unavailable in this Pi Browser version. Please update Pi Browser.");
       }
+
+      const paymentAuth = await window.Pi.authenticate(
+        ["username", "payments"],
+        (payment) => console.warn("[Votely Payments] Incomplete Pi payment detected:", payment),
+      );
+      if (!paymentAuth?.accessToken || !paymentAuth.user?.uid) {
+        throw new Error("Pi did not return a payment-authorized session. Please sign in again.");
+      }
+      if (paymentAuth.user.uid !== user.uid) {
+        throw new Error("The Pi account authorized for payment does not match the Votely account currently signed in. Please sign out and sign in with the correct Pi account.");
+      }
+      const paymentAccessToken = paymentAuth.accessToken;
 
       window.Pi.createPayment(
         {
@@ -148,7 +161,7 @@ export function WalletView() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 uid: user.uid,
-                accessToken,
+                accessToken: paymentAccessToken,
                 paymentId,
                 packageId: item.id,
               }),
@@ -165,7 +178,7 @@ export function WalletView() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 uid: user.uid,
-                accessToken,
+                accessToken: paymentAccessToken,
                 paymentId,
                 txid,
                 packageId: item.id,
@@ -221,6 +234,17 @@ export function WalletView() {
     void (async () => {
       try {
         await initializePiSDK();
+        if (!window.Pi?.authenticate) {
+          throw new Error("Pi authentication is unavailable while recovering a pending payment.");
+        }
+        const paymentAuth = await window.Pi.authenticate(
+          ["username", "payments"],
+          (incomplete) => console.warn("[Votely Payments] Incomplete Pi payment detected during recovery:", incomplete),
+        );
+        if (!paymentAuth?.accessToken || paymentAuth.user?.uid !== user.uid) {
+          throw new Error("Unable to verify the Pi payment account for pending payment recovery.");
+        }
+        const paymentAccessToken = paymentAuth.accessToken;
         const payment = await window.Pi?.getCurrentPayment?.();
         if (!payment?.identifier) return;
 
@@ -238,7 +262,7 @@ export function WalletView() {
           const response = await fetch("/api/votely/vt/purchase/complete", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ uid: user.uid, accessToken, paymentId: payment.identifier, txid, packageId }),
+            body: JSON.stringify({ uid: user.uid, accessToken: paymentAccessToken, paymentId: payment.identifier, txid, packageId }),
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.success || result.credited !== true) {
@@ -250,7 +274,7 @@ export function WalletView() {
           const response = await fetch("/api/votely/vt/purchase/approve", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ uid: user.uid, accessToken, paymentId: payment.identifier, packageId }),
+            body: JSON.stringify({ uid: user.uid, accessToken: paymentAccessToken, paymentId: payment.identifier, packageId }),
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.success) {
