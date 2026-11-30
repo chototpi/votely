@@ -39,6 +39,9 @@ export interface Poll {
   boost: number;
   coverImage?: string | null;
   galleryImages?: string[];
+  description?: string | null;
+  commentCount?: number;
+  resultsVisible?: boolean;
 }
 
 export interface PollComment {

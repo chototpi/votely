@@ -1,77 +1,53 @@
-export const STATE_KEYS = {
-  wallet: "votely-wallet",
-  votes: "votely-votes",
-  polls: "votely-polls",
-  comments: "votely-comments",
-} as const;
+// Only the non-authoritative wallet display cache remains local.
+// Polls, votes and comments are always read from / written to the backend.
+export type Slice = "wallet";
 
-export type Slice = keyof typeof STATE_KEYS;
-
-function storageKey(uid: string, slice: Slice) {
-  return `votely:${uid}:${STATE_KEYS[slice]}`;
+function storageKey(uid: string) {
+  return `votely:${uid}:votely-wallet`;
 }
 
-export async function loadSlices(uid: string): Promise<Record<Slice, Record<string, unknown> | null>> {
-  const result = {} as Record<Slice, Record<string, unknown> | null>;
-  for (const slice of Object.keys(STATE_KEYS) as Slice[]) {
-    const raw = window.localStorage.getItem(storageKey(uid, slice));
-    if (!raw) {
-      result[slice] = null;
-      continue;
-    }
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      result[slice] = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-        ? parsed as Record<string, unknown>
-        : null;
-    } catch {
-      result[slice] = null;
-    }
+export function clearLegacyPollCaches(uid: string) {
+  // Remove only old Poll/Vote/Comment caches; Pi auth/session keys are untouched.
+  window.localStorage.removeItem(`votely:${uid}:votely-votes`);
+  window.localStorage.removeItem(`votely:${uid}:votely-polls`);
+  window.localStorage.removeItem(`votely:${uid}:votely-comments`);
+}
+
+export async function loadSlices(uid: string): Promise<{ wallet: Record<string, unknown> | null }> {
+  const raw = window.localStorage.getItem(storageKey(uid));
+  if (!raw) return { wallet: null };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return { wallet: typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null };
+  } catch {
+    return { wallet: null };
   }
-  return result;
 }
 
 interface SaverOptions {
   uid: string;
-  read: (slice: Slice) => Record<string, unknown>;
+  read: () => Record<string, unknown>;
   onFailure: () => void;
   onRecovered: () => void;
 }
 
 export function createSaver({ uid, read, onFailure, onRecovered }: SaverOptions) {
-  const dirty = new Set<Slice>();
   let timer: ReturnType<typeof setTimeout> | null = null;
-
   function flush() {
     try {
-      for (const slice of Array.from(dirty)) {
-        window.localStorage.setItem(storageKey(uid, slice), JSON.stringify(read(slice)));
-        dirty.delete(slice);
-      }
+      window.localStorage.setItem(storageKey(uid), JSON.stringify(read()));
       onRecovered();
     } catch (error) {
-      console.error("[Votely] Local save failed:", error);
+      console.error("[Votely] Wallet cache save failed:", error);
       onFailure();
     }
   }
-
   return {
-    mark(slice: Slice) {
-      dirty.add(slice);
+    mark() {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        flush();
-      }, 500);
+      timer = setTimeout(() => { timer = null; flush(); }, 500);
     },
-    flushNow() {
-      if (timer) clearTimeout(timer);
-      timer = null;
-      if (dirty.size) flush();
-    },
-    dispose() {
-      if (timer) clearTimeout(timer);
-      timer = null;
-    },
+    flushNow() { if (timer) clearTimeout(timer); timer = null; flush(); },
+    dispose() { if (timer) clearTimeout(timer); timer = null; },
   };
 }

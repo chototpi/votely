@@ -57,7 +57,7 @@ function CommentItem({
 }
 
 export function CommentThread({ pollId }: { pollId: string }) {
-  const { comments: seedComments, me } = useVotely();
+  const { me } = useVotely();
   const { user, accessToken, login } = usePiAuth();
   const [remoteComments, setRemoteComments] = useState<ApiComment[]>([]);
   const [text, setText] = useState("");
@@ -90,9 +90,8 @@ export function CommentThread({ pollId }: { pollId: string }) {
   useEffect(() => { void loadComments(); }, [loadComments]);
 
   const comments = useMemo(() => {
-    if (isDatabasePoll) return remoteComments;
-    return seedComments.filter((comment) => comment.pollId === pollId).map((comment) => ({ ...comment, status: "active" as const, isMine: false }));
-  }, [isDatabasePoll, remoteComments, seedComments, pollId]);
+    return isDatabasePoll ? remoteComments : [];
+  }, [isDatabasePoll, remoteComments]);
 
   const { topLevel, repliesByParent } = useMemo(() => {
     const replies = new Map<string, ApiComment[]>();

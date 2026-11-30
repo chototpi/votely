@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { StateNotice } from '@/components/votely/ui'
+import { StateNotice } from '@/components/votely/state-notice'
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { console.error('Votely page error:', error) }, [error])
