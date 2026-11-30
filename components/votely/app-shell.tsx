@@ -71,8 +71,7 @@ function Header() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={8} className="w-60">
                 <DropdownMenuLabel className="font-normal">
-                  <span className="block text-sm font-semibold">@{user.username}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">Tài khoản Pi Network</span>
+                  <span className="block text-sm font-semibold">@{user.username}</span>        
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setTab("profile")} className="gap-2">
@@ -101,7 +100,7 @@ function Header() {
               onClick={() => void login()}
               className="rounded-full px-4 text-xs font-semibold"
             >
-              {isLoading ? "Đang tải..." : "Đăng nhập Pi"}
+              {isLoading ? "Loading..." : "Pi Sign-In"}
             </Button>
           )}
         </div>
