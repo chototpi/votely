@@ -50,6 +50,8 @@ export async function POST(request: NextRequest) {
       success: true,
       user: result.user,
       balance: Number(result.balance ?? 0),
+      welcomeBonus: Number(result.welcomeBonus ?? 0),
+      isNewUser: Boolean(result.isNewUser),
     });
   } catch (error) {
     console.error("[Votely Pi auth]", error);
