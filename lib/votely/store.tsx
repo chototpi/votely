@@ -30,7 +30,7 @@ function normalizePoll(row: any): Poll {
   return {
     id: String(row.id), question: String(row.title ?? row.question ?? ""), category: null,
     authorName: String(row.authorName ?? "Pioneer"), createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
-    endsAt: Number.isFinite(endsAt) ? endsAt : Date.now(), boost: Number(row.boost ?? 0),
+    endsAt: Number.isFinite(endsAt) ? endsAt : Date.now(), boost: Number(row.boostAmount ?? row.boost ?? 0),
     options: (Array.isArray(row.options) ? row.options : []).map((o: any) => ({ id: String(o.id), text: String(o.text), votes: Number(o.votes ?? 0) })),
     description: row.description ?? null, commentCount: Number(row.commentCount ?? 0), resultsVisible: Boolean(row.resultsVisible),
   } as Poll;
@@ -226,8 +226,8 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
       if (!user) void login();
       return { ok: false, reason: "Please sign in with Pi first." };
     }
-    if (!/^\d{1,20}$/.test(pollId) || !Number.isSafeInteger(amount) || amount < 1 || amount > LIMITS.maxBoost) {
-      return { ok: false, reason: "Choose a valid Boost amount between 1 and 10 VT." };
+    if (!/^\d{1,20}$/.test(pollId) || !Number.isSafeInteger(amount) || amount < 1) {
+      return { ok: false, reason: "Enter a whole-number Boost amount of at least 1 VT." };
     }
     try {
       const response = await fetch("/api/votely/polls/boost", {

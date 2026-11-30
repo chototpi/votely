@@ -10,7 +10,6 @@ import { UserLink } from "@/components/votely/user";
 import { pluralize, timeAgo } from "@/lib/votely/format";
 import { useNav } from "@/lib/votely/nav";
 import { useVotely } from "@/lib/votely/store";
-import { LIMITS } from "@/lib/votely/types";
 import { useState } from "react";
 
 export function BackBar({ label }: { label: string }) {
@@ -28,7 +27,9 @@ export function BackBar({ label }: { label: string }) {
 export function PollDetail({ pollId }: { pollId: string }) {
   const { pollsById, me, boostPoll, extendPoll, vt } = useVotely();
   const [extensionDays, setExtensionDays] = useState(1);
-  const [boostAmount, setBoostAmount] = useState(1);
+  const [boostAmount, setBoostAmount] = useState("1");
+  const parsedBoostAmount = Number(boostAmount);
+  const validBoostAmount = Number.isSafeInteger(parsedBoostAmount) && parsedBoostAmount > 0 && parsedBoostAmount <= vt;
   const [boosting, setBoosting] = useState(false);
   const poll = pollsById.get(pollId);
 
@@ -55,7 +56,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
     if (boosting) return;
     setBoosting(true);
     try {
-      const result = await boostPoll(pollId, boostAmount);
+      const result = await boostPoll(pollId, parsedBoostAmount);
       if (!result.ok) toast.error(result.reason);
     } finally {
       setBoosting(false);
@@ -136,17 +137,28 @@ export function PollDetail({ pollId }: { pollId: string }) {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <select aria-label="Boost amount" value={boostAmount} onChange={(event) => setBoostAmount(Number(event.target.value))} className="h-9 flex-1 rounded-md border bg-background px-3 text-sm">
-                {Array.from({ length: LIMITS.maxBoost }, (_, index) => index + 1).map((amount) => (
-                  <option key={amount} value={amount}>{amount} VT</option>
-                ))}
-              </select>
-              <Button size="sm" onClick={handleBoost} disabled={boosting || vt < boostAmount} className="shrink-0">
+              <input
+                aria-label="Boost amount in VT"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={vt}
+                step={1}
+                value={boostAmount}
+                onChange={(event) => setBoostAmount(event.target.value)}
+                className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+                placeholder="Enter VT amount"
+              />
+              <Button size="sm" onClick={handleBoost} disabled={boosting || !validBoostAmount} className="shrink-0">
                 <Rocket className="size-4" aria-hidden="true" />
-                {boosting ? "Boosting..." : `Boost ${boostAmount} VT`}
+                {boosting ? "Boosting..." : `Boost ${boostAmount || "0"} VT`}
               </Button>
             </div>
-            {vt < boostAmount && <p className="text-xs text-destructive">Not enough VT. Earn or purchase VT to continue.</p>}
+            {!validBoostAmount && (
+              <p className="text-xs text-destructive">
+                {vt <= 0 ? "You have no VT available to boost this poll." : "Enter a whole number from 1 VT up to your available balance."}
+              </p>
+            )}
           </section>
         )}
       </article>
