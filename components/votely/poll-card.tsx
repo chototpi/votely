@@ -19,7 +19,7 @@ export function PollCard({ poll }: { poll: PollView }) {
           {poll.boost > 0 && (
             <Badge variant="secondary" className="gap-1 bg-accent text-accent-foreground">
               <Rocket className="size-3" aria-hidden="true" />
-              Sponsored
+              Boost {poll.boost} VT
             </Badge>
           )}
           {poll.isClosed ? <Badge variant="secondary">Closed</Badge> : <Badge variant="outline" className="gap-1"><CalendarClock className="size-3" />{poll.daysRemaining <= 1 ? "Ends today" : `${poll.daysRemaining} days left`}</Badge>}

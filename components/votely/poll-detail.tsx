@@ -28,6 +28,8 @@ export function BackBar({ label }: { label: string }) {
 export function PollDetail({ pollId }: { pollId: string }) {
   const { pollsById, me, boostPoll, extendPoll, vt } = useVotely();
   const [extensionDays, setExtensionDays] = useState(1);
+  const [boostAmount, setBoostAmount] = useState(1);
+  const [boosting, setBoosting] = useState(false);
   const poll = pollsById.get(pollId);
 
   if (!poll) {
@@ -49,9 +51,15 @@ export function PollDetail({ pollId }: { pollId: string }) {
     if (!result.ok && result.reason !== "Not enough VT.") toast.error(result.reason);
   }
 
-  function handleBoost() {
-    const result = boostPoll(pollId, 1);
-    if (!result.ok && result.reason !== "Not enough VT.") toast.error(result.reason);
+  async function handleBoost() {
+    if (boosting) return;
+    setBoosting(true);
+    try {
+      const result = await boostPoll(pollId, boostAmount);
+      if (!result.ok) toast.error(result.reason);
+    } finally {
+      setBoosting(false);
+    }
   }
 
   return (
@@ -118,21 +126,28 @@ export function PollDetail({ pollId }: { pollId: string }) {
           </section>
         )}
 
-        {isOwn && (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary p-3">
-            <p className="text-sm text-secondary-foreground">
-              Spend 1 VT to push your poll higher in the feed.
-            </p>
-            <Button
-              size="sm"
-              onClick={handleBoost}
-              disabled={poll.boost >= LIMITS.maxBoost}
-              className="shrink-0"
-            >
+        {!poll.isClosed && (
+          <section className="flex flex-col gap-3 rounded-xl border bg-secondary p-3">
+            <div className="flex items-center gap-2">
               <Rocket className="size-4" aria-hidden="true" />
-              Boost
-            </Button>
-          </div>
+              <div>
+                <p className="text-sm font-semibold">Boost this poll</p>
+                <p className="text-xs text-muted-foreground">Anyone can support this poll. Current Boost: {poll.boost} VT · Your balance: {vt} VT</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <select aria-label="Boost amount" value={boostAmount} onChange={(event) => setBoostAmount(Number(event.target.value))} className="h-9 flex-1 rounded-md border bg-background px-3 text-sm">
+                {Array.from({ length: LIMITS.maxBoost }, (_, index) => index + 1).map((amount) => (
+                  <option key={amount} value={amount}>{amount} VT</option>
+                ))}
+              </select>
+              <Button size="sm" onClick={handleBoost} disabled={boosting || vt < boostAmount} className="shrink-0">
+                <Rocket className="size-4" aria-hidden="true" />
+                {boosting ? "Boosting..." : `Boost ${boostAmount} VT`}
+              </Button>
+            </div>
+            {vt < boostAmount && <p className="text-xs text-destructive">Not enough VT. Earn or purchase VT to continue.</p>}
+          </section>
         )}
       </article>
 

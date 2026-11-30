@@ -17,7 +17,7 @@ interface VotelyContextValue {
   status: Status; retryLoad: () => void; me: string; vt: number; ledger: LedgerEntry[]; polls: PollView[]; pollsById: Map<string, PollView>;
   comments: PollComment[]; knownUsers: string[]; rankVersion: number; flash: Flash | null; pendingVote: PendingVote | null;
   earnPrompt: string | null; adOpen: boolean; requestVote: (pollId: string, optionId: string) => void; confirmVote: () => Promise<void>;
-  cancelVote: () => void; createPoll: (input: NewPollInput) => Promise<ActionResult>; boostPoll: (pollId: string, amount: number) => ActionResult;
+  cancelVote: () => void; createPoll: (input: NewPollInput) => Promise<ActionResult>; boostPoll: (pollId: string, amount: number) => Promise<ActionResult>;
   extendPoll: (pollId: string, days: number) => ActionResult; addComment: (pollId: string, text: string, parentId: string | null) => ActionResult;
   openAd: () => void; closeAd: () => void; promptEarn: (reason: string) => void; dismissEarnPrompt: () => void; refresh: () => Promise<void>;
 }
@@ -81,6 +81,41 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
           if (saved && typeof saved.vt === "number") wallet = { vt: Math.max(0, Math.floor(saved.vt)), ledger: Array.isArray(saved.ledger) ? saved.ledger as LedgerEntry[] : [] };
         } catch (error) { console.warn("[Votely] Wallet cache unavailable", error); }
       }
+      // Always prefer the authenticated database wallet over a browser cache.
+      if (user?.uid && accessToken) {
+        try {
+          const walletResponse = await fetch("/api/votely/vt/wallet", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            cache: "no-store",
+            body: JSON.stringify({ uid: user.uid, accessToken }),
+          });
+          const walletResult = await walletResponse.json().catch(() => ({}));
+          if (walletResponse.ok && walletResult.success === true) {
+            const authoritativeBalance = Number(walletResult.balance ?? 0);
+            if (Number.isSafeInteger(authoritativeBalance) && authoritativeBalance >= 0) {
+              wallet.vt = authoritativeBalance;
+            }
+            if (Array.isArray(walletResult.entries)) {
+              wallet.ledger = walletResult.entries.map((entry: any) => {
+                const amount = Number(entry.amount ?? 0);
+                const createdAt = entry.createdAt ? new Date(entry.createdAt).getTime() : Date.now();
+                return {
+                  id: String(entry.id),
+                  kind: amount >= 0 ? "earn" as const : "spend" as const,
+                  amount: Math.abs(amount),
+                  label: String(entry.description || entry.transactionType || "VT transaction"),
+                  at: Number.isFinite(createdAt) ? createdAt : Date.now(),
+                };
+              });
+            }
+          } else {
+            console.warn("[Votely] Could not refresh authoritative wallet", walletResult);
+          }
+        } catch (error) {
+          console.warn("[Votely] Authoritative wallet request failed", error);
+        }
+      }
       if (cancelled) return;
       const initial = { ...emptyData(), ...wallet };
       dataRef.current = initial; setData(initial);
@@ -96,6 +131,33 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
   }, [user?.uid, loadAttempt, loadPolls]);
 
   const commitWallet = useCallback((next: Data) => { setCurrent(next); saverRef.current?.mark(); }, [setCurrent]);
+
+  // Keep the shared VT balance in sync when the Wallet screen completes a purchase/reward.
+  useEffect(() => {
+    if (!user?.uid || !accessToken) return;
+    const refreshAuthoritativeWallet = async () => {
+      try {
+        const response = await fetch("/api/votely/vt/wallet", {
+          method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+          body: JSON.stringify({ uid: user.uid, accessToken }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.success !== true) return;
+        const balance = Number(result.balance ?? 0);
+        if (!Number.isSafeInteger(balance) || balance < 0) return;
+        const ledger = Array.isArray(result.entries) ? result.entries.map((entry: any) => {
+          const amount = Number(entry.amount ?? 0);
+          const at = entry.createdAt ? new Date(entry.createdAt).getTime() : Date.now();
+          return { id: String(entry.id), kind: amount >= 0 ? "earn" as const : "spend" as const, amount: Math.abs(amount), label: String(entry.description || entry.transactionType || "VT transaction"), at: Number.isFinite(at) ? at : Date.now() };
+        }) : dataRef.current.ledger;
+        commitWallet({ ...dataRef.current, vt: balance, ledger });
+      } catch (error) {
+        console.warn("[Votely] Wallet refresh event failed", error);
+      }
+    };
+    window.addEventListener("votely:wallet-refresh", refreshAuthoritativeWallet);
+    return () => window.removeEventListener("votely:wallet-refresh", refreshAuthoritativeWallet);
+  }, [user?.uid, accessToken, commitWallet]);
   const promptEarn = useCallback((reason: string) => setEarnPrompt(reason), []);
   const dismissEarnPrompt = useCallback(() => setEarnPrompt(null), []);
   const openAd = useCallback(() => { setEarnPrompt(null); setAdOpen(true); }, []);
@@ -134,7 +196,7 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     try {
       const response = await fetch("/api/votely/polls", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ uid: user.uid, accessToken, idempotencyKey: crypto.randomUUID(), title: question, description: input.description?.trim() || null, options: options.map((text, i) => ({ id: `option-${i + 1}`, text })), endsAt: new Date(input.endsAt).toISOString(), boostAmount: input.boost }) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.success || !result.data?.poll) { if (result.error === "INSUFFICIENT_VT") setEarnPrompt("Creating a poll costs 1 VT. Earn VT before trying again."); return { ok: false, reason: result.message || result.error || "Unable to create your poll." }; }
+      if (!response.ok || !result.success || !result.data?.poll) { if (result.error === "INSUFFICIENT_VT") setEarnPrompt(`Creating this poll costs ${POST_COST + input.boost} VT. Earn VT before trying again.`); return { ok: false, reason: result.message || result.error || "Unable to create your poll." }; }
       const balance = Number(result.data.vt?.balanceAfter);
       const debited = Number(result.data.vt?.debited);
       if (Number.isSafeInteger(balance) && balance >= 0) {
@@ -158,7 +220,48 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
   }, [user, accessToken, login, loadPolls, commitWallet]);
 
   const unavailableAction = useCallback((): ActionResult => ({ ok: false, reason: "This feature is not connected to the database yet." }), []);
-  const boostPoll = useCallback((_id: string, _amount: number) => unavailableAction(), [unavailableAction]);
+  const boostPoll = useCallback(async (pollId: string, amount: number): Promise<ActionResult> => {
+    if (!user || !accessToken) {
+      toast("Sign in with Pi to boost a poll.");
+      if (!user) void login();
+      return { ok: false, reason: "Please sign in with Pi first." };
+    }
+    if (!/^\d{1,20}$/.test(pollId) || !Number.isSafeInteger(amount) || amount < 1 || amount > LIMITS.maxBoost) {
+      return { ok: false, reason: "Choose a valid Boost amount between 1 and 10 VT." };
+    }
+    try {
+      const response = await fetch("/api/votely/polls/boost", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ uid: user.uid, accessToken, pollId, amount, idempotencyKey: crypto.randomUUID() }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true) {
+        return { ok: false, reason: result.message || result.error || "Unable to boost this poll." };
+      }
+      const balance = Number(result.vt?.balanceAfter);
+      const current = dataRef.current;
+      const polls = current.polls.map((poll) => poll.id === pollId
+        ? { ...poll, boost: Number(result.poll?.boostAmount ?? (poll.boost + amount)) }
+        : poll);
+      const next = {
+        ...current,
+        polls,
+        ...(Number.isSafeInteger(balance) && balance >= 0 ? {
+          vt: balance,
+          ledger: [{ id: newId("tx"), kind: "spend" as const, amount, label: `Boosted poll #${pollId}`, at: Date.now() }, ...current.ledger].slice(0, LIMITS.maxLedger),
+        } : {}),
+      };
+      commitWallet(next);
+      await loadPolls();
+      setRankVersion((version) => version + 1);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("votely:wallet-refresh"));
+      toast.success(`Poll boosted with ${amount} VT.`);
+      return { ok: true, id: pollId };
+    } catch (error) {
+      console.error("[Votely] Boost poll failed", error);
+      return { ok: false, reason: "Unable to connect to Votely. Please try again." };
+    }
+  }, [user, accessToken, login, commitWallet, loadPolls]);
   const extendPoll = useCallback((_id: string, _days: number) => unavailableAction(), [unavailableAction]);
   const addComment = useCallback((_id: string, _text: string, _parent: string | null) => unavailableAction(), [unavailableAction]);
   const refresh = useCallback(async () => { await loadPolls(); setRankVersion((v) => v + 1); }, [loadPolls]);

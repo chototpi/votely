@@ -10,7 +10,7 @@ import { POST_COST, useVotely } from "@/lib/votely/store";
 import { LIMITS } from "@/lib/votely/types";
 
 export function CreateView() {
-  const { vt, createPoll } = useVotely();
+  const { vt, status, createPoll } = useVotely();
   const { setTab, openPoll } = useNav();
   const [question, setQuestion] = useState("");
   const [description, setDescription] = useState("");
@@ -96,6 +96,6 @@ export function CreateView() {
       <div className="flex items-center justify-between text-sm text-muted-foreground"><span>Your displayed balance</span><span className="tabular-nums">{vt} VT</span></div>
       {!canAfford && <p className="text-xs text-destructive">You need {totalCost - vt} more VT before publishing.</p>}
     </div>
-    <Button type="submit" size="lg" disabled={!isValid || !canAfford || isSubmitting}>{isSubmitting ? "Publishing..." : `Post poll for ${totalCost} VT`}</Button>
+    <Button type="submit" size="lg" disabled={!isValid || !canAfford || isSubmitting || status !== "ready"}>{isSubmitting ? "Publishing..." : `Post poll for ${totalCost} VT`}</Button>
   </form>;
 }
