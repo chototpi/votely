@@ -48,6 +48,8 @@ export interface PollComment {
   authorName: string;
   text: string;
   createdAt: number;
+  status?: "active" | "hidden" | "deleted";
+  isMine?: boolean;
 }
 
 export interface LedgerEntry {
