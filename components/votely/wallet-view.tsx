@@ -9,7 +9,6 @@ import { AD_REWARD, POST_COST, useVotely, VOTE_COST } from "@/lib/votely/store";
 import { usePiAuth } from "@/contexts/pi-auth-context";
 import { initializePiSDK } from "@/lib/pi-sdk";
 import type { PiPaymentDTO } from "@/lib/pi-platform-types";
-import { WalletEruda } from "@/components/votely/wallet-eruda";
 
 const VT_PURCHASES_ENABLED = process.env.NEXT_PUBLIC_VOTELY_VT_PURCHASES_ENABLED === "true";
 
@@ -291,7 +290,6 @@ export function WalletView() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-7 pb-8">
-      <WalletEruda />
       <header className="flex items-start gap-3">
         <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <WalletIcon className="size-5" aria-hidden="true" />
