@@ -74,6 +74,7 @@ export interface PollView extends Omit<Poll, "options"> {
 
 export interface NewPollInput {
   question: string;
+  description?: string;
   options: string[];
   category: Category | null;
   boost: number;

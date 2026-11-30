@@ -67,7 +67,7 @@ interface VotelyContextValue {
   requestVote: (pollId: string, optionId: string) => void;
   confirmVote: () => void;
   cancelVote: () => void;
-  createPoll: (input: NewPollInput) => ActionResult;
+  createPoll: (input: NewPollInput) => Promise<ActionResult>;
   boostPoll: (pollId: string, amount: number) => ActionResult;
   extendPoll: (pollId: string, days: number) => ActionResult;
   addComment: (pollId: string, text: string, parentId: string | null) => ActionResult;
@@ -146,7 +146,7 @@ function withLedger(data: Data, kind: "earn" | "spend", amount: number, label: s
 }
 
 export function VotelyProvider({ children }: { children: ReactNode }) {
-  const { user, login } = usePiAuth();
+  const { user, accessToken, login } = usePiAuth();
   const me = user?.username ?? "you";
   const persistent = Boolean(user);
 
@@ -299,73 +299,64 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
   }, [pendingVote, commit, announce]);
 
   const createPoll = useCallback(
-    (input: NewPollInput): ActionResult => {
-      if (!user) {
-        toast("Sign in with Pi to create a poll.");
-        void login();
-        return { ok: false, reason: "Please sign in with Pi first." };
-      }
-      const current = dataRef.current;
+    async (input: NewPollInput): Promise<ActionResult> => {
+      if (!user) { toast("Sign in with Pi to create a poll."); void login(); return { ok: false, reason: "Please sign in with Pi first." }; }
+      if (!accessToken) return { ok: false, reason: "Your Pi session is unavailable. Please sign in again." };
       const question = input.question.trim();
-      const seen = new Set<string>();
-      const options = input.options
-        .map((text) => text.trim())
-        .filter((text) => {
-          const key = text.toLowerCase();
-          if (!text || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-      const boost = Math.min(Math.max(0, Math.floor(input.boost)), LIMITS.maxBoost);
-
-      if (question.length < 5) return { ok: false, reason: "Add a question of at least 5 characters." };
-      if (options.length < LIMITS.minOptions) {
-        return { ok: false, reason: "Add at least two different answer options." };
-      }
+      const options = input.options.map((text) => text.trim()).filter((text, index, all) =>
+        text.length > 0 && all.findIndex((item) => item.toLowerCase() === text.toLowerCase()) === index
+      ).slice(0, LIMITS.maxOptions);
+      if (question.length < 5 || question.length > LIMITS.question) return { ok: false, reason: "Your question must be between 5 and 140 characters." };
+      if (options.length < LIMITS.minOptions) return { ok: false, reason: "Add at least two different answer options." };
+      if (options.some((option) => option.length > LIMITS.option)) return { ok: false, reason: "Each answer option must be 60 characters or fewer." };
       if (!Number.isFinite(input.endsAt) || input.endsAt <= Date.now()) return { ok: false, reason: "Choose a closing date and time in the future." };
 
-      const cost = POST_COST + boost;
-      if (current.vt < cost) {
-        setEarnPrompt(`Posting this poll costs ${cost} VT and your balance is ${current.vt} VT.`);
-        return { ok: false, reason: "Not enough VT." };
+      try {
+        const response = await fetch("/api/votely/polls", {
+          method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+          body: JSON.stringify({
+            uid: user.uid, accessToken, idempotencyKey: crypto.randomUUID(),
+            title: question, description: input.description?.trim() || null,
+            options: options.map((text, index) => ({ id: `option-${index + 1}`, text })),
+            endsAt: new Date(input.endsAt).toISOString(),
+          }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success || !result.data?.poll) {
+          if (result.error === "INSUFFICIENT_VT") setEarnPrompt("Creating a poll costs 1 VT. Earn VT before trying again.");
+          return { ok: false, reason: result.message || (result.error === "INSUFFICIENT_VT" ? "Not enough VT." : result.error) || "Unable to create your poll." };
+        }
+        const saved = result.data.poll;
+        const pollId = String(saved.id);
+        const savedOptions = typeof saved.options === "string" ? JSON.parse(saved.options) : saved.options;
+        const createdAt = saved.createdAt ? new Date(saved.createdAt).getTime() : Date.now();
+        const endsAt = saved.endsAt ? new Date(saved.endsAt).getTime() : input.endsAt;
+        const poll: Poll = {
+          id: pollId, question: String(saved.title), category: null, authorName: user.username,
+          createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+          endsAt: Number.isFinite(endsAt) ? endsAt : input.endsAt, boost: 0,
+          options: (Array.isArray(savedOptions) ? savedOptions : []).map((option: { id: string; text: string }) => ({
+            id: String(option.id), text: String(option.text), votes: 0,
+          })),
+        };
+        const balanceAfter = Number(result.data.vt?.balanceAfter);
+        const current = dataRef.current;
+        const next: Data = {
+          ...current,
+          vt: Number.isSafeInteger(balanceAfter) && balanceAfter >= 0 ? balanceAfter : Math.max(0, current.vt - POST_COST),
+          polls: [poll, ...current.polls.filter((item) => item.id !== pollId)].slice(0, LIMITS.maxOwnPolls),
+          ledger: [{ id: newId("tx"), kind: "spend", amount: POST_COST, label: "Created a poll", at: Date.now() }, ...current.ledger].slice(0, LIMITS.maxLedger),
+        };
+        commit(next, ["wallet", "polls"]);
+        setRankVersion((version) => version + 1);
+        toast.success(result.idempotentReplay ? "Your poll is ready." : "Your poll has been published.");
+        return { ok: true, id: pollId };
+      } catch (error) {
+        console.error("[Votely] Create poll failed:", error);
+        return { ok: false, reason: "Unable to connect to Votely. Please try again." };
       }
-
-      const id = newId("poll");
-      const poll: Poll = {
-        id,
-        question,
-        category: input.category && CATEGORIES.includes(input.category) ? input.category : null,
-        authorName: me,
-        createdAt: Date.now(),
-        endsAt: input.endsAt,
-        boost,
-        coverImage: input.coverImage ?? null,
-        galleryImages: (input.galleryImages ?? []).slice(0, 4),
-        options: options
-          .slice(0, LIMITS.maxOptions)
-          .map((text, i) => ({ id: `${id}-o${i + 1}`, text, votes: 0 })),
-      };
-
-      let polls = [poll, ...current.polls];
-      let comments = current.comments;
-      if (polls.length > LIMITS.maxOwnPolls) {
-        const dropped = new Set(polls.slice(LIMITS.maxOwnPolls).map((p) => p.id));
-        polls = polls.slice(0, LIMITS.maxOwnPolls);
-        comments = comments.filter((c) => !dropped.has(c.pollId));
-      }
-
-      const ledger = withLedger(
-        current,
-        "spend",
-        cost,
-        boost > 0 ? `Posted a poll with a ${boost} VT boost` : "Posted a poll",
-      );
-      commit({ ...current, ...ledger, polls, comments }, ["wallet", "polls", "comments"]);
-      setRankVersion((v) => v + 1);
-      announce(-cost, boost > 0 ? "Your poll is live and boosted." : "Your poll is live.");
-      return { ok: true, id };
     },
-    [me, user, login, commit, announce],
+    [user, accessToken, login, commit],
   );
 
   const boostPoll = useCallback(
