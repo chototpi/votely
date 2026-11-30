@@ -6,7 +6,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const uid = typeof body.uid === "string" ? body.uid.trim() : "";
     const accessToken = typeof body.accessToken === "string" ? body.accessToken : "";
-    if (!uid || uid.length > 255 || !accessToken || accessToken.length > 4096 || !Array.isArray(body.options)) {
+    const boostAmount = body.boostAmount;
+    if (
+      !uid || uid.length > 255 ||
+      !accessToken || accessToken.length > 4096 ||
+      !Array.isArray(body.options) ||
+      !Number.isSafeInteger(boostAmount) || boostAmount < 0 || boostAmount > 10
+    ) {
       return NextResponse.json({ success: false, error: "Invalid poll request or Pi session." }, { status: 400 });
     }
     const payload = {
@@ -16,6 +22,7 @@ export async function POST(request: NextRequest) {
       description: body.description,
       options: body.options,
       endsAt: body.endsAt,
+      boostAmount,
     };
     return await forwardVotelyPaymentRequest("/api/votely/polls", payload, uid);
   } catch {

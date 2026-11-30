@@ -132,11 +132,27 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     if (options.length < LIMITS.minOptions || options.some((s) => s.length > LIMITS.option)) return { ok: false, reason: "Add 2–6 different options, each 60 characters or fewer." };
     if (!Number.isFinite(input.endsAt) || input.endsAt <= Date.now()) return { ok: false, reason: "Choose a closing date and time in the future." };
     try {
-      const response = await fetch("/api/votely/polls", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ uid: user.uid, accessToken, idempotencyKey: crypto.randomUUID(), title: question, description: input.description?.trim() || null, options: options.map((text, i) => ({ id: `option-${i + 1}`, text })), endsAt: new Date(input.endsAt).toISOString() }) });
+      const response = await fetch("/api/votely/polls", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ uid: user.uid, accessToken, idempotencyKey: crypto.randomUUID(), title: question, description: input.description?.trim() || null, options: options.map((text, i) => ({ id: `option-${i + 1}`, text })), endsAt: new Date(input.endsAt).toISOString(), boostAmount: input.boost }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success || !result.data?.poll) { if (result.error === "INSUFFICIENT_VT") setEarnPrompt("Creating a poll costs 1 VT. Earn VT before trying again."); return { ok: false, reason: result.message || result.error || "Unable to create your poll." }; }
       const balance = Number(result.data.vt?.balanceAfter);
-      if (Number.isSafeInteger(balance) && balance >= 0) commitWallet({ ...dataRef.current, vt: balance, ledger: [{ id: newId("tx"), kind: "spend", amount: POST_COST, label: "Created a poll", at: Date.now() }, ...dataRef.current.ledger].slice(0, LIMITS.maxLedger) });
+      const debited = Number(result.data.vt?.debited);
+      if (Number.isSafeInteger(balance) && balance >= 0) {
+        const actualDebit = Number.isSafeInteger(debited) && debited >= 0
+          ? debited
+          : POST_COST + input.boost;
+        commitWallet({
+          ...dataRef.current,
+          vt: balance,
+          ledger: [{
+            id: newId("tx"),
+            kind: "spend",
+            amount: actualDebit,
+            label: input.boost > 0 ? `Created and boosted a poll (+${input.boost} VT)` : "Created a poll",
+            at: Date.now()
+          }, ...dataRef.current.ledger].slice(0, LIMITS.maxLedger)
+        });
+      }
       await loadPolls(); setRankVersion((v) => v + 1); toast.success("Your poll has been published."); return { ok: true, id: String(result.data.poll.id) };
     } catch (error) { console.error("[Votely] Create poll failed", error); return { ok: false, reason: "Unable to connect to Votely. Please try again." }; }
   }, [user, accessToken, login, loadPolls, commitWallet]);

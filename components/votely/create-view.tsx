@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Coins } from "lucide-react";
+import { Coins, Minus, Plus, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,12 +15,15 @@ export function CreateView() {
   const [question, setQuestion] = useState("");
   const [description, setDescription] = useState("");
   const [options, setOptions] = useState(["", ""]);
+  const [boost, setBoost] = useState(0);
   const [endsAtLocal, setEndsAtLocal] = useState(() => {
     const date = new Date(Date.now() + 7 * 86400000);
     date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
     return date.toISOString().slice(0, 16);
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const totalCost = POST_COST + boost;
+  const canAfford = vt >= totalCost;
   const filledOptions = options.filter((option) => option.trim()).length;
   const isValid = question.trim().length >= 5 && filledOptions >= LIMITS.minOptions;
 
@@ -29,9 +32,9 @@ export function CreateView() {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const result = await createPoll({ question, description, options, category: null, boost: 0, endsAt: new Date(endsAtLocal).getTime() });
+      const result = await createPoll({ question, description, options, category: null, boost, endsAt: new Date(endsAtLocal).getTime() });
       if (!result.ok) { if (result.reason !== "Not enough VT.") toast.error(result.reason); return; }
-      setQuestion(""); setDescription(""); setOptions(["", ""]);
+      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoost(0);
       setTab("home");
       if (result.id) openPoll(result.id);
     } finally { setIsSubmitting(false); }
@@ -62,11 +65,37 @@ export function CreateView() {
       </div>)}
       {options.length < LIMITS.maxOptions && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setOptions((current) => [...current, ""])}>Add option</Button>}
     </fieldset>
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4" aria-labelledby="boost-heading">
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
+          <Rocket className="size-4" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 id="boost-heading" className="text-sm font-semibold">Boost visibility (optional)</h2>
+          <p className="text-sm text-muted-foreground">Spend extra VT to increase your poll's visibility in the feed.</p>
+        </div>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-sm">Extra boost</span>
+        <div className="flex items-center gap-3">
+          <Button type="button" variant="outline" size="icon" aria-label="Decrease boost" disabled={boost <= 0 || isSubmitting} onClick={() => setBoost((value) => Math.max(0, value - 1))}>
+            <Minus className="size-4" />
+          </Button>
+          <span className="w-14 text-center font-semibold tabular-nums" aria-live="polite">{boost} VT</span>
+          <Button type="button" variant="outline" size="icon" aria-label="Increase boost" disabled={boost >= LIMITS.maxBoost || isSubmitting || totalCost >= vt} onClick={() => setBoost((value) => Math.min(LIMITS.maxBoost, value + 1))}>
+            <Plus className="size-4" />
+          </Button>
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">Choose from 0 to {LIMITS.maxBoost} extra VT. The backend checks your actual balance.</p>
+    </section>
     <div className="flex flex-col gap-3 rounded-2xl bg-secondary p-4">
-      <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><Coins className="size-4" /> Posting cost</span><span className="font-semibold tabular-nums">{POST_COST} VT</span></div>
+      <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><Coins className="size-4" /> Base posting cost</span><span className="font-semibold tabular-nums">{POST_COST} VT</span></div>
+      <div className="flex items-center justify-between text-sm"><span>Extra boost</span><span className="font-semibold tabular-nums">{boost} VT</span></div>
+      <div className="flex items-center justify-between border-t pt-3 text-sm"><span className="font-semibold">Total cost</span><span className="font-bold tabular-nums">{totalCost} VT</span></div>
       <div className="flex items-center justify-between text-sm text-muted-foreground"><span>Your displayed balance</span><span className="tabular-nums">{vt} VT</span></div>
-      {vt < POST_COST && <p className="text-xs text-muted-foreground">You need at least 1 VT. The backend verifies your actual balance when publishing.</p>}
+      {!canAfford && <p className="text-xs text-destructive">You need {totalCost - vt} more VT before publishing.</p>}
     </div>
-    <Button type="submit" size="lg" disabled={!isValid || isSubmitting}>{isSubmitting ? "Publishing..." : "Post poll for 1 VT"}</Button>
+    <Button type="submit" size="lg" disabled={!isValid || !canAfford || isSubmitting}>{isSubmitting ? "Publishing..." : `Post poll for ${totalCost} VT`}</Button>
   </form>;
 }
