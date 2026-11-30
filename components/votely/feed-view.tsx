@@ -157,7 +157,7 @@ export function FeedView() {
               <SectionHeading eyebrow="Paid visibility" title="Sponsored polls"
                 description="Promoted by their creators. Shown separately from organic rankings." icon={Sparkles} />
               <div className="flex flex-col gap-4">
-                {sponsored.slice(0, 2).map((poll) => <PollCard key={poll.id} poll={poll} />)}
+                {sponsored.map((poll) => <PollCard key={poll.id} poll={poll} />)}
               </div>
             </section>
           )}
