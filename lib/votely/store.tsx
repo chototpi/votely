@@ -33,6 +33,7 @@ function normalizePoll(row: any): Poll {
     endsAt: Number.isFinite(endsAt) ? endsAt : Date.now(), boost: Number(row.boostAmount ?? row.boost ?? 0),
     options: (Array.isArray(row.options) ? row.options : []).map((o: any) => ({ id: String(o.id), text: String(o.text), votes: Number(o.votes ?? 0) })),
     description: row.description ?? null, commentCount: Number(row.commentCount ?? 0), resultsVisible: Boolean(row.resultsVisible),
+    totalVotes: Math.max(0, Number(row.totalVotes ?? 0)),
   } as Poll;
 }
 export function VotelyProvider({ children }: { children: ReactNode }) {
@@ -274,7 +275,7 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     const options = poll.options.map((option) => ({ ...option, percent: resultsVisible && total > 0 ? Math.round(option.votes / total * 100) : 0 }));
     const commentCount = data.commentCounts[poll.id] ?? 0;
     const ageHours = (now - poll.createdAt) / 3_600_000;
-    return { ...poll, options, total: resultsVisible ? total : 0, myVote, commentCount, isClosed: poll.endsAt <= now, daysRemaining: Math.max(0, Math.ceil((poll.endsAt - now) / 86_400_000)), score: total + commentCount * 4 + poll.boost * 40 + Math.max(0, 72 - ageHours) * 3 + Math.max(0, 12 - ageHours) * 150 };
+    return { ...poll, options, total: Math.max(0, Number(poll.totalVotes ?? total)), myVote, commentCount, isClosed: poll.endsAt <= now, daysRemaining: Math.max(0, Math.ceil((poll.endsAt - now) / 86_400_000)), score: total + commentCount * 4 + poll.boost * 40 + Math.max(0, 72 - ageHours) * 3 + Math.max(0, 12 - ageHours) * 150 };
   }), [data]);
   const pollsById = useMemo(() => new Map(polls.map((p) => [p.id, p])), [polls]);
   const knownUsers = useMemo(() => Array.from(new Set(polls.map((p) => p.authorName))), [polls]);

@@ -42,6 +42,8 @@ export interface Poll {
   description?: string | null;
   commentCount?: number;
   resultsVisible?: boolean;
+  /** Public aggregate count; option-level results remain hidden until the viewer votes. */
+  totalVotes?: number;
 }
 
 export interface PollComment {
