@@ -153,7 +153,7 @@ export function FeedView() {
               EVERY VOICE MATTERS
             </h1>            
           </div>
-          <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
+          <div className="flex items-center justify-center gap-3 sm:flex-col sm:items-center sm:justify-center">
             <div className="hidden min-w-36 rounded-2xl border border-primary/15 bg-background/65 px-4 py-3 text-right shadow-sm sm:block">
               <div className="font-heading text-lg font-black tracking-tight text-primary">VOTELY</div>
               <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Your voice matters</div>
