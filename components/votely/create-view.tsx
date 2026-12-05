@@ -29,33 +29,15 @@ export function CreateView() {
     date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
     return date.toISOString().slice(0, 16);
   });
-  // Derive date/time fields from the existing local datetime value.
-  // Keep the value in local time so the browser picker and API timestamp agree.
-  const minClosingDateTime = (() => {
-    const date = new Date(Date.now() + 60 * 60 * 1000);
-    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-    return date.toISOString().slice(0, 16);
-  })();
-  const minClosingDateValue = minClosingDateTime.slice(0, 10);
-  const minClosingTimeValue = minClosingDateTime.slice(11, 16);
-  const closingDateValue = endsAtLocal.slice(0, 10);
-  const closingTimeValue = endsAtLocal.slice(11, 16);
-  const endsAtTimestamp = new Date(endsAtLocal).getTime();
-  const endsAtValid = Number.isFinite(endsAtTimestamp) && endsAtTimestamp >= Date.now() + 60 * 60 * 1000;
-
   const [isSubmitting, setIsSubmitting] = useState(false);
   const totalCost = POST_COST + (boostIsValid ? boost : 0);
   const canAfford = vt >= totalCost;
   const filledOptions = options.filter((option) => option.trim()).length;
-  const isValid = question.trim().length >= 5 && filledOptions >= LIMITS.minOptions && Boolean(category) && boostIsValid && endsAtValid;
+  const isValid = question.trim().length >= 5 && filledOptions >= LIMITS.minOptions && Boolean(category) && boostIsValid;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (isSubmitting) return;
-    if (!endsAtValid) {
-      toast.error("Please choose a closing date and time at least one hour in the future.");
-      return;
-    }
     setIsSubmitting(true);
     try {
       let coverImage: string | null = null;
@@ -76,7 +58,7 @@ export function CreateView() {
         }
         coverImage = uploadResult.imageUrl;
       }
-      const result = await createPoll({ question, description, options, category: category || null, boost, endsAt: endsAtTimestamp, coverImage, youtubeUrl: youtubeUrl.trim() || null });
+      const result = await createPoll({ question, description, options, category: category || null, boost, endsAt: new Date(endsAtLocal).getTime(), coverImage, youtubeUrl: youtubeUrl.trim() || null });
       if (!result.ok) { if (result.reason !== "Not enough VT.") toast.error(result.reason); return; }
       setQuestion(""); setDescription(""); setOptions(["", ""]); setBoostInput("0"); setCategory(""); setCoverFile(null); setCoverPreview(null); setYoutubeUrl("");
       setTab("home");
@@ -125,55 +107,24 @@ export function CreateView() {
         </div>)}
         {options.length < LIMITS.maxOptions && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setOptions((current) => [...current, ""])}>Add option</Button>}
       </div>
+      <div className="w-full min-w-0">
+        <Input
+          id="poll-ends-at"
+          type="datetime-local"
+          value={endsAtLocal}
+          min={new Date(Date.now() + 60 * 60 * 1000)
+            .toISOString()
+            .slice(0, 16)}
+          onChange={(e) => setEndsAtLocal(e.target.value)}
+          required
+          className="block h-11 w-full min-w-0 max-w-full box-border appearance-none bg-background text-sm
+            [&::-webkit-date-and-time-value]:min-w-0
+            [&::-webkit-date-and-time-value]:text-left
+            [&::-webkit-datetime-edit]:p-0
+            [&::-webkit-datetime-edit-fields-wrapper]:p-0"
+        />
+      </div> 
     </section>
-
-    <section className="w-full min-w-0 flex flex-col gap-3 rounded-2xl border bg-card p-4">
-      <div>
-        <h2 className="text-sm font-semibold">Poll settings</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Choose when voting should close. The poll must remain open for at least one hour.</p>
-      </div>
-
-      <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="flex w-full min-w-0 flex-col gap-2">
-          <label htmlFor="poll-closing-date" className="text-sm font-medium">Closing date</label>
-          <input
-            id="poll-closing-date"
-            type="date"
-            value={closingDateValue}
-            min={minClosingDateValue}
-            onChange={(e) => {
-              const nextDate = e.target.value;
-              if (!nextDate) return;
-              const nextTime = nextDate === minClosingDateValue && closingTimeValue < minClosingTimeValue
-                ? minClosingTimeValue
-                : closingTimeValue;
-              setEndsAtLocal(`${nextDate}T${nextTime}`);
-            }}
-            required
-            className="block h-10 w-full min-w-0 max-w-full box-border rounded-md border border-input bg-background px-3 py-2 text-sm"
-            style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box" }}
-          />
-        </div>
-
-        <div className="flex w-full min-w-0 flex-col gap-2">
-          <label htmlFor="poll-closing-time" className="text-sm font-medium">Closing time</label>
-          <input
-            id="poll-closing-time"
-            type="time"
-            value={closingTimeValue}
-            min={closingDateValue === minClosingDateValue ? minClosingTimeValue : undefined}
-            onChange={(e) => {
-              if (e.target.value) setEndsAtLocal(`${closingDateValue}T${e.target.value}`);
-            }}
-            required
-            className="block h-10 w-full min-w-0 max-w-full box-border rounded-md border border-input bg-background px-3 py-2 text-sm"
-            style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box" }}
-          />
-        </div>
-      </div>
-      {!endsAtValid && <p className="text-xs text-destructive">Please choose a closing date and time at least one hour in the future.</p>}
-    </section>
-
     <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <div>
         <h2 className="text-sm font-semibold">Media <span className="font-normal text-muted-foreground">(optional)</span></h2>
