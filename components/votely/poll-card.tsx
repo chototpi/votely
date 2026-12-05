@@ -54,7 +54,7 @@ export function PollCard({ poll }: { poll: PollView }) {
       )}
       <div className="flex flex-col gap-1.5">
         {poll.category && (
-          <span className="text-xs font-medium uppercase tracking-wide text-primary">
+          <span className="hidden text-xs font-medium uppercase tracking-wide text-primary">
             {poll.category}
           </span>
         )}
