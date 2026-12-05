@@ -13,6 +13,7 @@ type FeedMode = "sponsored" | "trending" | "latest" | "ended";
 type CategoryFilter = Category | "All";
 const PAGE_SIZE = 5;
 const PULL_THRESHOLD = 56;
+const FEED_BANNERS = ["/banner.jpg", "/banner2.jpg", "/banner3.jpg"];
 
 export function FeedView() {
   const { polls, rankVersion, refresh } = useVotely();
@@ -24,11 +25,19 @@ export function FeedView() {
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [currentBanner, setCurrentBanner] = useState(0);
   const touchStart = useRef<number | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCurrentBanner((current) => (current + 1) % FEED_BANNERS.length);
+    }, 3000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -141,28 +150,19 @@ export function FeedView() {
         {refreshing ? "Refreshing polls…" : "Release to refresh"}
       </div>
 
-      <section className="relative mb-5 w-full overflow-hidden rounded-2xl border bg-gradient-to-r from-card via-card to-primary/10 px-4 py-4 shadow-sm sm:rounded-3xl sm:px-6 sm:py-5">
+      <section
+        className="relative mb-5 w-full overflow-hidden rounded-2xl border bg-cover bg-center bg-no-repeat px-4 py-4 shadow-sm transition-[background-image] duration-700 sm:rounded-3xl sm:px-6 sm:py-5"
+        style={{
+          backgroundImage: `linear-gradient(rgba(8, 12, 30, 0.58), rgba(8, 12, 30, 0.58)), url('${FEED_BANNERS[currentBanner]}')`,
+        }}
+      >
         <div className="pointer-events-none absolute -right-12 -top-20 size-56 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 right-1/3 size-44 rounded-full bg-sky-400/10 blur-3xl" />
-        <div className="relative grid grid-cols-1 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
-          <div className="min-w-0">
+        <div className="relative z-10 min-w-0">
             <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border bg-background/80 px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] text-primary">
               <Sparkles className="size-3" aria-hidden="true" /> A WORLD OF PERSPECTIVES
-            </div>
-            <h1 className="max-w-2xl text-center font-heading text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-3xl">
-              EVERY VOICE MATTERS
-            </h1>            
+            </div>                     
           </div>
-          <div className="flex items-center justify-center gap-3 sm:flex-col sm:items-center sm:justify-center">
-            <div className="hidden min-w-36 rounded-2xl border border-primary/15 bg-background/65 px-4 py-3 text-right shadow-sm sm:block">
-              <div className="font-heading text-lg font-black tracking-tight text-primary">VOTELY</div>
-              <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Your voice matters</div>
-            </div>
-            <Button onClick={() => setTab("create")} className="h-10 shrink-0 gap-2 rounded-full px-4 text-xs sm:h-11 sm:px-5 sm:text-sm">
-              <Plus className="size-4" aria-hidden="true" /> Create a poll
-            </Button>
-          </div>
-        </div>
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
