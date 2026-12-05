@@ -141,29 +141,35 @@ export function FeedView() {
         {refreshing ? "Refreshing polls…" : "Release to refresh"}
       </div>
 
-      <section className="relative mb-5 overflow-hidden rounded-3xl border bg-card px-5 py-6 shadow-sm sm:px-7 sm:py-7">
-        <div className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full bg-primary/10 blur-3xl" />
+      <section className="relative mb-5 w-full overflow-hidden rounded-2xl border bg-gradient-to-r from-card via-card to-primary/10 px-4 py-4 shadow-sm sm:rounded-3xl sm:px-6 sm:py-5">
+        <div className="pointer-events-none absolute -right-12 -top-20 size-56 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 right-1/3 size-44 rounded-full bg-sky-400/10 blur-3xl" />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border bg-background/80 px-3 py-1 text-[11px] font-semibold text-primary">
-              <Sparkles className="size-3.5" aria-hidden="true" /> A WORLD OF PERSPECTIVES
+        <div className="relative grid grid-cols-1 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
+          <div className="min-w-0">
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border bg-background/80 px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] text-primary">
+              <Sparkles className="size-3" aria-hidden="true" /> A WORLD OF PERSPECTIVES
             </div>
-            <h1 className="max-w-xl font-heading text-3xl font-extrabold leading-[1.08] tracking-tight text-balance sm:text-4xl">
+            <h1 className="max-w-2xl font-heading text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-3xl">
               Every opinion adds a new perspective.
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
               Ask a question, share your point of view, and discover what the community thinks.
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><Users className="size-3" /> Community-powered</span>
+              <span className="inline-flex items-center gap-1.5"><Compass className="size-3" /> Global conversations</span>
+              <span className="inline-flex items-center gap-1.5"><TrendingUp className="size-3" /> Your voice matters</span>
+            </div>
           </div>
-          <Button onClick={() => setTab("create")} className="h-11 shrink-0 gap-2 rounded-full px-5">
-            <Plus className="size-4" aria-hidden="true" /> Create a poll
-          </Button>
-        </div>
-        <div className="relative mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5"><Users className="size-3.5" /> Community-powered</span>
-          <span className="inline-flex items-center gap-1.5"><Compass className="size-3.5" /> Global conversations</span>
-          <span className="inline-flex items-center gap-1.5"><TrendingUp className="size-3.5" /> Your voice matters</span>
+          <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
+            <div className="hidden min-w-36 rounded-2xl border border-primary/15 bg-background/65 px-4 py-3 text-right shadow-sm sm:block">
+              <div className="font-heading text-lg font-black tracking-tight text-primary">VOTELY</div>
+              <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Your voice matters</div>
+            </div>
+            <Button onClick={() => setTab("create")} className="h-10 shrink-0 gap-2 rounded-full px-4 text-xs sm:h-11 sm:px-5 sm:text-sm">
+              <Plus className="size-4" aria-hidden="true" /> Create a poll
+            </Button>
+          </div>
         </div>
       </section>
 

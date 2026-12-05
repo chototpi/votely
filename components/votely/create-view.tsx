@@ -67,14 +67,18 @@ export function CreateView() {
   return <form onSubmit={submit} className="flex flex-col gap-6">
     <div><h1 className="font-heading text-2xl font-bold">Create a poll</h1><p className="text-sm text-muted-foreground">Ask the community and see what they think.</p></div>
     <div className="flex flex-col gap-2">
-      <label htmlFor="question" className="text-sm font-semibold">Your question</label>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="question" className="text-sm font-semibold">Your question</label>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{question.length}/{LIMITS.question} characters</span>
+      </div>
       <Textarea id="question" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={LIMITS.question} rows={3} placeholder="What do you want to ask?" className="resize-none bg-card text-base" required />
-      <span className="self-end text-xs text-muted-foreground tabular-nums">{question.length}/{LIMITS.question}</span>
     </div>
     <div className="flex flex-col gap-2">
-      <label htmlFor="description" className="text-sm font-semibold">Description <span className="font-normal text-muted-foreground">(optional)</span></label>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="description" className="text-sm font-semibold">Description <span className="font-normal text-muted-foreground">(optional)</span></label>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{description.length}/2000 characters</span>
+      </div>
       <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} rows={3} placeholder="Add more context to your poll..." className="resize-none bg-card" />
-      <span className="self-end text-xs text-muted-foreground tabular-nums">{description.length}/2000</span>
     </div>
     <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
       <label htmlFor="poll-category" className="text-sm font-semibold">Poll category</label>
