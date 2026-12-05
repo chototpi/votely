@@ -28,19 +28,6 @@ export function PollCard({ poll }: { poll: PollView }) {
         </div>
       </header>
 
-      <div className="flex flex-col gap-1.5">
-        {poll.category && (
-          <span className="text-xs font-medium uppercase tracking-wide text-primary">
-            {poll.category}
-          </span>
-        )}
-        <h2 className="font-heading text-lg font-bold leading-snug text-balance sm:text-xl">
-          <button type="button" onClick={() => openPoll(poll.id)} className="text-left">
-            {poll.question}
-          </button>
-        </h2>
-      </div>
-
       {poll.coverImage && (
         <button type="button" onClick={() => openPoll(poll.id)} className="group/media overflow-hidden rounded-xl border bg-muted text-left" aria-label="Open poll with cover image">
           <img src={poll.coverImage} alt="Poll cover" loading="lazy" className="aspect-[16/9] w-full object-cover transition-transform duration-300 group-hover/media:scale-[1.02]" />
@@ -55,6 +42,30 @@ export function PollCard({ poll }: { poll: PollView }) {
           ))}
         </div>
       )}
+      {poll.youtubeUrl && (
+        <div className="overflow-hidden rounded-xl border bg-muted">
+          <div className="aspect-video">
+            <iframe src={poll.youtubeUrl} title="Related YouTube video" className="h-full w-full"
+              loading="lazy" referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen />
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5">
+        {poll.category && (
+          <span className="text-xs font-medium uppercase tracking-wide text-primary">
+            {poll.category}
+          </span>
+        )}
+        <h2 className="font-heading text-lg font-bold leading-snug text-balance sm:text-xl">
+          <button type="button" onClick={() => openPoll(poll.id)} className="text-left">
+            {poll.question}
+          </button>
+        </h2>
+      </div>
+
+
 
       <PollOptions poll={poll} />
 

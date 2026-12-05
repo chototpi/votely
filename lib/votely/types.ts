@@ -2,7 +2,10 @@ export const CATEGORIES = [
   "Pi Network",
   "Technology",
   "Business",
+  "Economy",
   "Finance",
+  "Politics",
+  "Society",
   "Lifestyle",
   "Food",
   "Gaming",
@@ -42,6 +45,7 @@ export interface Poll {
   endsAt: number;
   boost: number;
   coverImage?: string | null;
+  youtubeUrl?: string | null;
   galleryImages?: string[];
   description?: string | null;
   commentCount?: number;
@@ -90,6 +94,7 @@ export interface NewPollInput {
   category: Category | null;
   boost: number;
   coverImage?: string | null;
+  youtubeUrl?: string | null;
   galleryImages?: string[];
   endsAt: number;
 }

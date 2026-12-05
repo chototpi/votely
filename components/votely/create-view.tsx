@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Coins, Minus, Plus, Rocket } from "lucide-react";
+import { Coins, ImagePlus, Minus, Plus, Rocket, Youtube, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,15 +8,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useNav } from "@/lib/votely/nav";
 import { POST_COST, useVotely } from "@/lib/votely/store";
 import { CATEGORIES, LIMITS, type Category } from "@/lib/votely/types";
+import { usePiAuth } from "@/contexts/pi-auth-context";
 
 export function CreateView() {
   const { vt, status, createPoll } = useVotely();
+  const { user, accessToken } = usePiAuth();
   const { setTab, openPoll } = useNav();
   const [question, setQuestion] = useState("");
   const [description, setDescription] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [boost, setBoost] = useState(0);
   const [category, setCategory] = useState<Category | "">("");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [youtubeUrl, setYoutubeUrl] = useState("");
   const [endsAtLocal, setEndsAtLocal] = useState(() => {
     const date = new Date(Date.now() + 7 * 86400000);
     date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
@@ -33,9 +38,27 @@ export function CreateView() {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const result = await createPoll({ question, description, options, category: category || null, boost, endsAt: new Date(endsAtLocal).getTime() });
+      let coverImage: string | null = null;
+      if (coverFile) {
+        if (!user?.uid || !accessToken) {
+          toast.error("Your Pi session is unavailable. Please sign in again.");
+          return;
+        }
+        const form = new FormData();
+        form.append("uid", user.uid);
+        form.append("accessToken", accessToken);
+        form.append("image", coverFile);
+        const uploadResponse = await fetch("/api/votely/polls/image", { method: "POST", body: form, cache: "no-store" });
+        const uploadResult = await uploadResponse.json().catch(() => ({}));
+        if (!uploadResponse.ok || !uploadResult.success || !uploadResult.imageUrl) {
+          toast.error(uploadResult.message || uploadResult.error || "Unable to upload the image.");
+          return;
+        }
+        coverImage = uploadResult.imageUrl;
+      }
+      const result = await createPoll({ question, description, options, category: category || null, boost, endsAt: new Date(endsAtLocal).getTime(), coverImage, youtubeUrl: youtubeUrl.trim() || null });
       if (!result.ok) { if (result.reason !== "Not enough VT.") toast.error(result.reason); return; }
-      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoost(0); setCategory("");
+      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoost(0); setCategory(""); setCoverFile(null); setCoverPreview(null); setYoutubeUrl("");
       setTab("home");
       if (result.id) openPoll(result.id);
     } finally { setIsSubmitting(false); }
@@ -61,6 +84,36 @@ export function CreateView() {
         <option value="" disabled>Select a category</option>
         {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
       </select>
+    </section>
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div>
+        <h2 className="text-sm font-semibold">Related media <span className="font-normal text-muted-foreground">(optional)</span></h2>
+        <p className="mt-1 text-xs text-muted-foreground">Add one image and/or a YouTube video. Media appears above the poll question.</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="poll-cover-image" className="flex items-center gap-2 text-sm font-medium"><ImagePlus className="size-4" /> Cover image (max 10 MB)</label>
+        <Input id="poll-cover-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={isSubmitting}
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null;
+            if (!file) { setCoverFile(null); setCoverPreview(null); return; }
+            if (file.size > 10 * 1024 * 1024) { toast.error("Image must be 10 MB or smaller."); event.currentTarget.value = ""; return; }
+            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast.error("Use a JPG, PNG, or WebP image."); event.currentTarget.value = ""; return; }
+            setCoverFile(file);
+            setCoverPreview(URL.createObjectURL(file));
+          }} className="bg-background" />
+        {coverPreview && <div className="relative overflow-hidden rounded-xl border">
+          <img src={coverPreview} alt="Poll image preview" className="aspect-video w-full object-cover" />
+          <Button type="button" size="icon" variant="secondary" className="absolute right-2 top-2" aria-label="Remove image" onClick={() => { setCoverFile(null); setCoverPreview(null); }}>
+            <X className="size-4" />
+          </Button>
+        </div>}
+        <p className="text-xs text-muted-foreground">The server compresses the image to below 1 MB before saving.</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="poll-youtube-url" className="flex items-center gap-2 text-sm font-medium"><Youtube className="size-4" /> YouTube video URL</label>
+        <Input id="poll-youtube-url" type="url" value={youtubeUrl} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." disabled={isSubmitting} className="bg-background" />
+        <p className="text-xs text-muted-foreground">Only YouTube video links are accepted.</p>
+      </div>
     </section>
     <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
       <label htmlFor="poll-ends-at" className="text-sm font-semibold">Poll closing date and time</label>

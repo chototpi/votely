@@ -21,6 +21,8 @@ export async function POST(request: NextRequest) {
       title: body.title,
       description: body.description,
       category: body.category,
+      coverImage: body.coverImage ?? null,
+      youtubeUrl: body.youtubeUrl ?? null,
       options: body.options,
       endsAt: body.endsAt,
       boostAmount,

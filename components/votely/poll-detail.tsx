@@ -83,6 +83,13 @@ export function PollDetail({ pollId }: { pollId: string }) {
           </div>
         </header>
 
+        {poll.coverImage && <img src={poll.coverImage} alt="Poll cover" className="aspect-[16/9] w-full rounded-xl border object-cover" />}
+        {poll.youtubeUrl && <div className="overflow-hidden rounded-xl border bg-muted"><div className="aspect-video">
+          <iframe src={poll.youtubeUrl} title="Related YouTube video" className="h-full w-full" loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen />
+        </div></div>}
         <div className="flex flex-col gap-1.5">
           {poll.category && (
             <span className="text-xs font-medium uppercase tracking-wide text-primary">
@@ -92,7 +99,6 @@ export function PollDetail({ pollId }: { pollId: string }) {
           <h1 className="font-heading text-2xl font-bold leading-snug text-balance">{poll.question}</h1>
         </div>
 
-        {poll.coverImage && <img src={poll.coverImage} alt="Poll cover" className="aspect-[16/9] w-full rounded-xl border object-cover" />}
         {poll.galleryImages && poll.galleryImages.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Poll image gallery">
             {poll.galleryImages.slice(0, 4).map((image, index) => <img key={`${poll.id}-detail-${index}`} src={image} alt={`Poll gallery ${index + 1}`} className="aspect-square w-full rounded-lg border object-cover" loading="lazy" />)}
