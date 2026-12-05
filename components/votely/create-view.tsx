@@ -107,6 +107,11 @@ export function CreateView() {
         </div>)}
         {options.length < LIMITS.maxOptions && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setOptions((current) => [...current, ""])}>Add option</Button>}
       </div>
+
+      <div>
+        <h3 className="text-sm font-semibold">Poll settings</h3>
+        <p className="mt-1 text-xs text-muted-foreground">Choose when voting should close.</p>
+      </div>
       <div className="w-full min-w-0">
         <Input
           id="poll-ends-at"
