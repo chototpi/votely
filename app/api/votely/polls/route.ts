@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
       !uid || uid.length > 255 ||
       !accessToken || accessToken.length > 4096 ||
       !Array.isArray(body.options) ||
-      !Number.isSafeInteger(boostAmount) || boostAmount < 0 || boostAmount > 10 ||
+      !Number.isSafeInteger(boostAmount) || boostAmount < 0 || boostAmount > Number.MAX_SAFE_INTEGER - 1 ||
       (coverImage !== null && (typeof coverImage !== "string" || coverImage.length > 500)) ||
       (youtubeUrl !== null && (typeof youtubeUrl !== "string" || youtubeUrl.length > 500))
     ) {

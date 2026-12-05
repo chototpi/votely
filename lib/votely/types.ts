@@ -23,7 +23,6 @@ export const LIMITS = {
   minOptions: 2,
   maxOptions: 6,
   comment: 280,
-  maxBoost: 10,
   maxOwnPolls: 30,
   maxOwnComments: 120,
   maxLedger: 20,
