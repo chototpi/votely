@@ -138,11 +138,23 @@ export function CreateView() {
         <p className="text-xs text-muted-foreground">Only YouTube video links are accepted.</p>
       </div>
     </section>
-    <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
-      <h2 className="text-sm font-semibold">Poll closing date and time</h2>
-      <div className="flex flex-col gap-2">
-        <label htmlFor="poll-ends-at" className="text-sm font-medium"></label>
-        <Input id="poll-ends-at" type="datetime-local" value={endsAtLocal} min={new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)} onChange={(e) => setEndsAtLocal(e.target.value)} required className="bg-background" />
+    <section className="w-full min-w-0 overflow-hidden rounded-2xl border bg-card p-4">
+      <h2 className="mb-3 text-sm font-semibold">
+        Poll closing date and time
+      </h2>
+
+      <div className="w-full min-w-0">
+        <Input
+          id="poll-ends-at"
+          type="datetime-local"
+          value={endsAtLocal}
+          min={new Date(Date.now() + 60 * 60 * 1000)
+            .toISOString()
+            .slice(0, 16)}
+          onChange={(e) => setEndsAtLocal(e.target.value)}
+          required
+          className="block h-11 w-full min-w-0 max-w-full box-border bg-background text-sm"
+        />
       </div>
     </section>
     <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4" aria-labelledby="boost-heading">
