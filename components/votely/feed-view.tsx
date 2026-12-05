@@ -151,15 +151,7 @@ export function FeedView() {
             </div>
             <h1 className="max-w-2xl font-heading text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-3xl">
               Every opinion adds a new perspective.
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              Ask a question, share your point of view, and discover what the community thinks.
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5"><Users className="size-3" /> Community-powered</span>
-              <span className="inline-flex items-center gap-1.5"><Compass className="size-3" /> Global conversations</span>
-              <span className="inline-flex items-center gap-1.5"><TrendingUp className="size-3" /> Your voice matters</span>
-            </div>
+            </h1>            
           </div>
           <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
             <div className="hidden min-w-36 rounded-2xl border border-primary/15 bg-background/65 px-4 py-3 text-right shadow-sm sm:block">
