@@ -37,7 +37,7 @@ export function FeedView() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       setCurrentBanner((current) => (current + 1) % FEED_BANNERS.length);
-    }, 3000);
+    }, 6000);
     return () => window.clearInterval(timer);
   }, []);
 
