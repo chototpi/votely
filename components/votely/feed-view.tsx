@@ -151,18 +151,16 @@ export function FeedView() {
       </div>
 
       <section
-        className="relative mb-5 w-full overflow-hidden rounded-2xl border bg-cover bg-center bg-no-repeat px-4 py-4 shadow-sm transition-[background-image] duration-700 sm:rounded-3xl sm:px-6 sm:py-5"
+        className="relative mb-5 aspect-[3/1] w-full overflow-hidden rounded-2xl border bg-cover bg-center bg-no-repeat shadow-sm transition-[background-image] duration-700 sm:rounded-3xl"
         style={{
-          backgroundImage: `linear-gradient(rgba(8, 12, 30, 0.58), rgba(8, 12, 30, 0.58)), url('${FEED_BANNERS[currentBanner]}')`,
+          backgroundImage: `linear-gradient(rgba(8, 12, 30, 0.42), rgba(8, 12, 30, 0.42)), url('${FEED_BANNERS[currentBanner]}')`,
         }}
+        aria-label="Votely rotating banner"
       >
         <div className="pointer-events-none absolute -right-12 -top-20 size-56 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 right-1/3 size-44 rounded-full bg-sky-400/10 blur-3xl" />
-        <div className="relative z-10 min-w-0">
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border bg-background/80 px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] text-primary">
-              <Sparkles className="size-3" aria-hidden="true" /> A WORLD OF PERSPECTIVES
-            </div>                     
-          </div>
+        <div className="absolute inset-0 z-10 flex items-center justify-center px-4">
+        </div>
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
