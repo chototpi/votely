@@ -111,10 +111,10 @@ export function CreateView() {
     <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <div>
         <h2 className="text-sm font-semibold">Media <span className="font-normal text-muted-foreground">(optional)</span></h2>
-        <p className="mt-1 text-xs text-muted-foreground">Add one image and/or a YouTube video. Media appears above the poll question.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Add one image and/or a YouTube video.</p>
       </div>
       <div className="flex flex-col gap-2">
-        <label htmlFor="poll-cover-image" className="flex items-center gap-2 text-sm font-medium"><ImagePlus className="size-4" /> Cover image (max 10 MB)</label>
+        <label htmlFor="poll-cover-image" className="flex items-center gap-2 text-sm font-medium"><ImagePlus className="size-4" /> Cover image </label>
         <Input id="poll-cover-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={isSubmitting}
           onChange={(event) => {
             const file = event.target.files?.[0] ?? null;
@@ -130,7 +130,7 @@ export function CreateView() {
             <X className="size-4" />
           </Button>
         </div>}
-        <p className="text-xs text-muted-foreground">The server compresses the image to below 1 MB before saving.</p>
+        <p className="text-xs text-muted-foreground">The maximum file size is 10 MB.</p>
       </div>
       <div className="flex flex-col gap-2">
         <label htmlFor="poll-youtube-url" className="flex items-center gap-2 text-sm font-medium"><Youtube className="size-4" /> YouTube video URL</label>
@@ -139,10 +139,9 @@ export function CreateView() {
       </div>
     </section>
     <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
-      <h2 className="text-sm font-semibold">Poll settings</h2>
+      <h2 className="text-sm font-semibold">Poll closing date and time</h2>
       <div className="flex flex-col gap-2">
-        <label htmlFor="poll-ends-at" className="text-sm font-medium">Poll closing date and time</label>
-        <p className="text-xs text-muted-foreground">Your poll will automatically close at this time.</p>
+        <label htmlFor="poll-ends-at" className="text-sm font-medium"></label>
         <Input id="poll-ends-at" type="datetime-local" value={endsAtLocal} min={new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)} onChange={(e) => setEndsAtLocal(e.target.value)} required className="bg-background" />
       </div>
     </section>
@@ -153,7 +152,7 @@ export function CreateView() {
         </span>
         <div>
           <h2 id="boost-heading" className="text-sm font-semibold">Boost poll (optional)</h2>
-          <p className="text-sm text-muted-foreground">Spend extra VT to increase your poll's visibility in the feed.</p>
+          <p className="text-sm text-muted-foreground">Spend extra VT to increase your poll's visibility.</p>
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -172,8 +171,7 @@ export function CreateView() {
             <Plus className="size-4" />
           </Button>
           <span className="text-sm font-medium">VT</span>
-        </div>
-        <p id="boost-help" className="text-xs text-muted-foreground">Enter any whole number from 0 upward. There is no fixed 10 VT cap; your available balance is checked before publishing.</p>
+        </div>        
         {!boostIsValid && <p className="text-xs text-destructive">Enter a valid whole number within the supported numeric range.</p>}
       </div>
     </section>
