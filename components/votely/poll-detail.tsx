@@ -44,6 +44,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
     );
   }
 
+  const isClosed = poll.endsAt <= Date.now();
   const isOwn = poll.authorName === me;
   const votedOption = poll.options.find((o) => o.id === poll.myVote);
 
@@ -77,7 +78,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
                 Boost {poll.boost}
               </Badge>
             )}
-            {poll.isClosed ? <Badge variant="secondary">Closed</Badge> : <Badge variant="outline">{poll.daysRemaining <= 1 ? "Ends today" : `${poll.daysRemaining} days left`}</Badge>}
+            {isClosed ? <Badge variant="secondary">Closed</Badge> : <Badge variant="outline">{poll.daysRemaining <= 1 ? "Ends today" : `${poll.daysRemaining} days left`}</Badge>}
             <time dateTime={new Date(poll.createdAt).toISOString()}>{timeAgo(poll.createdAt)}</time>
           </div>
         </header>
@@ -127,7 +128,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
           </section>
         )}
 
-        {!poll.isClosed && (
+        {!isClosed && (
           <section className="flex flex-col gap-3 rounded-xl border bg-secondary p-3">
             <div className="flex items-center gap-2">
               <Rocket className="size-4" aria-hidden="true" />

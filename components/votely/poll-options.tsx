@@ -10,13 +10,14 @@ export function PollOptions({ poll }: { poll: PollView }) {
   const { requestVote } = useVotely();
   const isClosed = poll.endsAt <= Date.now();
   const hasVoted = poll.myVote !== null;
-  const showResults = hasVoted;
+  const showResults = hasVoted || isClosed;
   const leadingVotes = Math.max(...poll.options.map((o) => o.votes));
 
   return (
     <ul className="flex flex-col gap-2">
       {poll.options.map((option) => {
         const isMine = poll.myVote === option.id;
+        const percent = showResults && poll.total > 0 ? Math.round(option.votes / poll.total * 100) : 0;
         const isLeading = showResults && option.votes === leadingVotes && poll.total > 0;
         return (
           <li key={option.id}>
@@ -26,7 +27,7 @@ export function PollOptions({ poll }: { poll: PollView }) {
               onClick={() => requestVote(poll.id, option.id)}
               aria-label={
                 hasVoted
-                  ? `${option.text}${showResults ? `: ${option.percent} percent` : ""}${isMine ? ", your vote" : ""}`
+                  ? `${option.text}${showResults ? `: ${percent} percent` : ""}${isMine ? ", your vote" : ""}`
                   : `Vote for ${option.text}`
               }
               className={cn(
@@ -42,7 +43,7 @@ export function PollOptions({ poll }: { poll: PollView }) {
                   "absolute inset-y-0 left-0 transition-[width] duration-700 ease-out",
                   isMine ? "bg-primary/25" : "bg-secondary",
                 )}
-                style={{ width: showResults ? `${option.percent}%` : "0%" }}
+                style={{ width: showResults ? `${percent}%` : "0%" }}
               />
               <span className="relative flex items-center gap-3 px-3.5 py-3">
                 <span
@@ -66,7 +67,7 @@ export function PollOptions({ poll }: { poll: PollView }) {
                   {option.text}
                 </span>
                 <span className="flex shrink-0 flex-col items-end leading-tight">
-                  {showResults && <><span className="text-sm font-semibold tabular-nums">{option.percent}%</span><span className="text-xs text-muted-foreground tabular-nums">{formatCount(option.votes)}</span></>}
+                  {showResults && <><span className="text-sm font-semibold tabular-nums">{percent}%</span><span className="text-xs text-muted-foreground tabular-nums">{formatCount(option.votes)}</span></>}
                 </span>
               </span>
             </button>

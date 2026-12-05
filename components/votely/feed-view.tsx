@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Compass, Flame, Plus, RefreshCw, Sparkles, TrendingUp, Users } from "lucide-react";
+import { ArrowRight, Clock3, Compass, Flame, Plus, RefreshCw, Sparkles, TrendingUp, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PollCard } from "@/components/votely/poll-card";
 import { useNav } from "@/lib/votely/nav";
@@ -9,72 +9,88 @@ import { useVotely } from "@/lib/votely/store";
 import { CATEGORIES, type Category, type PollView } from "@/lib/votely/types";
 import { cn } from "@/lib/utils";
 
-type FeedMode = "for-you" | "trending" | "latest";
+type FeedMode = "sponsored" | "trending" | "latest" | "ended";
 type CategoryFilter = Category | "All";
 const PAGE_SIZE = 5;
 const PULL_THRESHOLD = 56;
 
-function organicTrendingScore(poll: PollView, now: number) {
-  const ageHours = Math.max(0, (now - poll.createdAt) / 3_600_000);
-  // Promotion is excluded from organic ranking; sponsored polls have a separate section.
-  return poll.total + poll.commentCount * 4 + Math.max(0, 72 - ageHours) * 3
-    + Math.max(0, 12 - ageHours) * 150;
-}
-
-function SectionHeading({ eyebrow, title, description, icon: Icon }: {
-  eyebrow: string; title: string; description?: string; icon: typeof Sparkles;
-}) {
-  return (
-    <div className="mb-3 flex items-start gap-3">
-      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Icon className="size-[18px]" aria-hidden="true" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">{eyebrow}</p>
-        <h2 className="font-heading text-lg font-bold tracking-tight">{title}</h2>
-        {description && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>}
-      </div>
-    </div>
-  );
-}
-
 export function FeedView() {
   const { polls, rankVersion, refresh } = useVotely();
   const { setTab, openPoll } = useNav();
-  const [mode, setMode] = useState<FeedMode>("for-you");
+  const [mode, setMode] = useState<FeedMode>("sponsored");
   const [filter, setFilter] = useState<CategoryFilter>("All");
+  const [now, setNow] = useState(() => Date.now());
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const touchStart = useRef<number | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const sponsored = useMemo(
-    () => polls.filter((poll) => poll.boost > 0).sort((a, b) => b.boost - a.boost || b.createdAt - a.createdAt),
-    [polls],
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const activePolls = useMemo(
+    () => polls.filter((poll) => poll.endsAt > now),
+    [polls, now],
+  );
+  const endedPolls = useMemo(
+    () => polls.filter((poll) => poll.endsAt <= now),
+    [polls, now],
   );
 
-  const organic = useMemo(() => {
-    const items = polls.filter((poll) => poll.boost <= 0);
-    if (mode === "latest") return [...items].sort((a, b) => b.createdAt - a.createdAt);
-    if (mode === "trending") {
-      const now = Date.now();
-      return [...items].sort((a, b) => organicTrendingScore(b, now) - organicTrendingScore(a, now));
+  const feedPolls = useMemo(() => {
+    if (mode === "sponsored") {
+      return [...activePolls]
+        .filter((poll) => poll.boost > 0)
+        .sort((a, b) => b.boost - a.boost || b.createdAt - a.createdAt);
     }
-    return [...items].sort((a, b) => b.score - a.score);
-  }, [polls, mode, rankVersion]);
+    if (mode === "trending") {
+      return [...activePolls]
+        .sort((a, b) => b.total - a.total || b.createdAt - a.createdAt)
+        .slice(0, 20);
+    }
+    if (mode === "latest") {
+      return [...activePolls].sort((a, b) => b.createdAt - a.createdAt);
+    }
+    return [...endedPolls]
+      .sort((a, b) => b.total - a.total || b.endsAt - a.endsAt || b.createdAt - a.createdAt);
+  }, [activePolls, endedPolls, mode, rankVersion]);
 
   const filtered = useMemo(
-    () => organic.filter((poll) => filter === "All" || poll.category === filter),
-    [organic, filter],
+    () => feedPolls.filter((poll) => filter === "All" || poll.category === filter),
+    [feedPolls, filter],
   );
   const shown = filtered.slice(0, visible);
   const hasMore = visible < filtered.length;
-  const trendingPreview = useMemo(() => {
-    const now = Date.now();
-    return [...polls].filter((poll) => poll.boost <= 0)
-      .sort((a, b) => organicTrendingScore(b, now) - organicTrendingScore(a, now)).slice(0, 3);
-  }, [polls, rankVersion]);
+  const trendingPreview = useMemo(
+    () => [...activePolls].sort((a, b) => b.total - a.total || b.createdAt - a.createdAt).slice(0, 3),
+    [activePolls],
+  );
+
+  const feedCopy: Record<FeedMode, { eyebrow: string; title: string; description: string }> = {
+    sponsored: {
+      eyebrow: "PAID VISIBILITY",
+      title: "Sponsored polls",
+      description: "Polls with the highest community-funded Boost appear first.",
+    },
+    trending: {
+      eyebrow: "COMMUNITY FAVORITES",
+      title: "Trending polls",
+      description: "The 20 active polls with the most votes from the community.",
+    },
+    latest: {
+      eyebrow: "FRESH PERSPECTIVES",
+      title: "Latest polls",
+      description: "The newest active questions from across the Votely community.",
+    },
+    ended: {
+      eyebrow: "POLL ARCHIVE",
+      title: "Ended polls",
+      description: "Explore completed polls and their final results.",
+    },
+  };
 
   useEffect(() => {
     const node = sentinel.current;
@@ -152,21 +168,12 @@ export function FeedView() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
         <section className="min-w-0">
-          {sponsored.length > 0 && (
-            <section className="mb-7" aria-label="Sponsored polls">
-              <SectionHeading eyebrow="Paid visibility" title="Sponsored polls"
-                description="Promoted by their creators. Shown separately from organic rankings." icon={Sparkles} />
-              <div className="flex flex-col gap-4">
-                {sponsored.map((poll) => <PollCard key={poll.id} poll={poll} />)}
-              </div>
-            </section>
-          )}
-
           <section aria-labelledby="community-feed-heading">
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">COMMUNITY FEED</p>
-                <h2 id="community-feed-heading" className="font-heading text-xl font-bold tracking-tight sm:text-2xl">Discover conversations</h2>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">{feedCopy[mode].eyebrow}</p>
+                <h2 id="community-feed-heading" className="font-heading text-xl font-bold tracking-tight sm:text-2xl">{feedCopy[mode].title}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">{feedCopy[mode].description}</p>
               </div>
               <Button type="button" variant="ghost" size="icon" onClick={() => void runRefresh()}
                 disabled={refreshing} aria-label="Refresh the feed" className="shrink-0 rounded-full">
@@ -174,12 +181,18 @@ export function FeedView() {
               </Button>
             </div>
 
-            <div className="mb-4 flex gap-1 rounded-xl border bg-muted/60 p-1" role="tablist" aria-label="Feed sort">
-              {([["for-you", "For you"], ["trending", "Trending"], ["latest", "Latest"]] as const).map(([id, label]) => (
+            <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl border bg-muted/60 p-1" role="tablist" aria-label="Poll feed">
+              {([
+                ["sponsored", "Sponsored", Sparkles],
+                ["trending", "Trending", Flame],
+                ["latest", "Latest", Compass],
+                ["ended", "Ended", Clock3],
+              ] as const).map(([id, label, Icon]) => (
                 <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => changeMode(id)}
-                  className={cn("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+                  className={cn("flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2.5 text-xs font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-sm",
                     mode === id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                  {label}
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{label}</span>
                 </button>
               ))}
             </div>
@@ -200,9 +213,9 @@ export function FeedView() {
               {shown.length === 0 && (
                 <div className="rounded-2xl border border-dashed bg-card px-6 py-12 text-center">
                   <Compass className="mx-auto size-8 text-muted-foreground/60" />
-                  <h3 className="mt-3 font-semibold">No polls here yet</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Try another topic or start a conversation.</p>
-                  <Button onClick={() => setTab("create")} variant="outline" className="mt-4 rounded-full">Create a poll</Button>
+                  <h3 className="mt-3 font-semibold">{mode === "ended" ? "No ended polls yet" : mode === "sponsored" ? "No sponsored polls yet" : "No polls here yet"}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{mode === "ended" ? "Completed polls will appear here when their closing time has passed." : mode === "sponsored" ? "Boosted polls will appear here, ranked by their total Boost." : "Try another topic or start a conversation."}</p>
+                  {mode !== "ended" && <Button onClick={() => setTab("create")} variant="outline" className="mt-4 rounded-full">Create a poll</Button>}
                 </div>
               )}
             </div>

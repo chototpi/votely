@@ -10,6 +10,7 @@ import type { PollView } from "@/lib/votely/types";
 
 export function PollCard({ poll }: { poll: PollView }) {
   const { openPoll } = useNav();
+  const isClosed = poll.endsAt <= Date.now();
 
   return (
     <article id={`poll-${poll.id}`} className="animate-reveal-up group flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
@@ -22,7 +23,7 @@ export function PollCard({ poll }: { poll: PollView }) {
               Boost {poll.boost} VT
             </Badge>
           )}
-          {poll.isClosed ? <Badge variant="secondary">Closed</Badge> : <Badge variant="outline" className="gap-1"><CalendarClock className="size-3" />{poll.daysRemaining <= 1 ? "Ends today" : `${poll.daysRemaining} days left`}</Badge>}
+          {isClosed ? <Badge variant="secondary">Closed</Badge> : <Badge variant="outline" className="gap-1"><CalendarClock className="size-3" />{poll.daysRemaining <= 1 ? "Ends today" : `${poll.daysRemaining} days left`}</Badge>}
           <time dateTime={new Date(poll.createdAt).toISOString()}>{timeAgo(poll.createdAt)}</time>
         </div>
       </header>
