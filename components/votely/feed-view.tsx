@@ -149,7 +149,7 @@ export function FeedView() {
             <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border bg-background/80 px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] text-primary">
               <Sparkles className="size-3" aria-hidden="true" /> A WORLD OF PERSPECTIVES
             </div>
-            <h1 className="center max-w-2xl font-heading text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-3xl">
+            <h1 className="max-w-2xl text-center font-heading text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-3xl">
               EVERY VOICE MATTERS
             </h1>            
           </div>
