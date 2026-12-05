@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
       idempotencyKey: body.idempotencyKey,
       title: body.title,
       description: body.description,
+      category: body.category,
       options: body.options,
       endsAt: body.endsAt,
       boostAmount,

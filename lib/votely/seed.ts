@@ -98,7 +98,7 @@ export const SEED_POLLS: Poll[] = [
     ["Drama series", 119],
     ["Anime", 156],
   ]),
-  poll("p11", "Is a four-day work week realistic?", "Society", "lena_pioneer", 1900, 0, [
+  poll("p11", "Is a four-day work week realistic?", "Other", "lena_pioneer", 1900, 0, [
     ["Yes, almost everywhere", 224],
     ["Only in some industries", 308],
     ["Not really", 87],

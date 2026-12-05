@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useNav } from "@/lib/votely/nav";
 import { POST_COST, useVotely } from "@/lib/votely/store";
-import { LIMITS } from "@/lib/votely/types";
+import { CATEGORIES, LIMITS, type Category } from "@/lib/votely/types";
 
 export function CreateView() {
   const { vt, status, createPoll } = useVotely();
@@ -16,6 +16,7 @@ export function CreateView() {
   const [description, setDescription] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [boost, setBoost] = useState(0);
+  const [category, setCategory] = useState<Category | "">("");
   const [endsAtLocal, setEndsAtLocal] = useState(() => {
     const date = new Date(Date.now() + 7 * 86400000);
     date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
@@ -25,16 +26,16 @@ export function CreateView() {
   const totalCost = POST_COST + boost;
   const canAfford = vt >= totalCost;
   const filledOptions = options.filter((option) => option.trim()).length;
-  const isValid = question.trim().length >= 5 && filledOptions >= LIMITS.minOptions;
+  const isValid = question.trim().length >= 5 && filledOptions >= LIMITS.minOptions && Boolean(category);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const result = await createPoll({ question, description, options, category: null, boost, endsAt: new Date(endsAtLocal).getTime() });
+      const result = await createPoll({ question, description, options, category: category || null, boost, endsAt: new Date(endsAtLocal).getTime() });
       if (!result.ok) { if (result.reason !== "Not enough VT.") toast.error(result.reason); return; }
-      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoost(0);
+      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoost(0); setCategory("");
       setTab("home");
       if (result.id) openPoll(result.id);
     } finally { setIsSubmitting(false); }
@@ -52,6 +53,15 @@ export function CreateView() {
       <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} rows={3} placeholder="Add more context to your poll..." className="resize-none bg-card" />
       <span className="self-end text-xs text-muted-foreground tabular-nums">{description.length}/2000</span>
     </div>
+    <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
+      <label htmlFor="poll-category" className="text-sm font-semibold">Poll category</label>
+      <p className="text-xs text-muted-foreground">Choose the topic that best describes your poll.</p>
+      <select id="poll-category" value={category} onChange={(event) => setCategory(event.target.value as Category | "")}
+        className="h-10 rounded-md border bg-background px-3 text-sm" required>
+        <option value="" disabled>Select a category</option>
+        {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+      </select>
+    </section>
     <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
       <label htmlFor="poll-ends-at" className="text-sm font-semibold">Poll closing date and time</label>
       <p className="text-xs text-muted-foreground">Your poll will automatically close at this time.</p>

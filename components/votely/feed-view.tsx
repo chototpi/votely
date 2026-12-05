@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Clock3, Compass, Flame, Plus, RefreshCw, Sparkles, TrendingUp, Users } from "lucide-react";
+import { ArrowRight, Clock3, Compass, Flame, Plus, RefreshCw, Sparkles, TrendingUp, Users, ChevronDown, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PollCard } from "@/components/votely/poll-card";
 import { useNav } from "@/lib/votely/nav";
@@ -19,6 +19,7 @@ export function FeedView() {
   const { setTab, openPoll } = useNav();
   const [mode, setMode] = useState<FeedMode>("sponsored");
   const [filter, setFilter] = useState<CategoryFilter>("All");
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [pull, setPull] = useState(0);
@@ -184,8 +185,8 @@ export function FeedView() {
             <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl border bg-muted/60 p-1" role="tablist" aria-label="Poll feed">
               {([
                 ["sponsored", "Sponsored", Sparkles],
-                ["trending", "Trending", Flame],
                 ["latest", "Latest", Compass],
+                ["trending", "Trending", Flame],
                 ["ended", "Ended", Clock3],
               ] as const).map(([id, label, Icon]) => (
                 <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => changeMode(id)}
@@ -197,15 +198,28 @@ export function FeedView() {
               ))}
             </div>
 
-            <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
-              {(["All", ...CATEGORIES] as CategoryFilter[]).map((category) => (
-                <button key={category} type="button" onClick={() => changeFilter(category)} aria-pressed={filter === category}
-                  className={cn("shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                    filter === category ? "border-primary bg-primary text-primary-foreground"
-                      : "bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground")}>
-                  {category}
-                </button>
-              ))}
+            <div className="relative mb-4">
+              <Button type="button" variant="outline" onClick={() => setCategoriesOpen((open) => !open)}
+                aria-expanded={categoriesOpen} aria-controls="poll-category-options"
+                className="h-9 gap-2 rounded-full px-3.5 text-xs font-semibold">
+                <LayoutGrid className="size-3.5" aria-hidden="true" />
+                Categories
+                {filter !== "All" && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">{filter}</span>}
+                <ChevronDown className={cn("size-3.5 transition-transform", categoriesOpen && "rotate-180")} />
+              </Button>
+              {categoriesOpen && (
+                <div id="poll-category-options" className="absolute left-0 top-full z-30 mt-2 grid w-full max-w-md grid-cols-2 gap-2 rounded-xl border bg-popover p-3 shadow-lg sm:grid-cols-3" role="group" aria-label="Poll categories">
+                  {(["All", ...CATEGORIES] as CategoryFilter[]).map((category) => (
+                    <button key={category} type="button" onClick={() => { changeFilter(category); setCategoriesOpen(false); }}
+                      aria-pressed={filter === category}
+                      className={cn("rounded-lg border px-3 py-2 text-left text-xs font-semibold transition-colors",
+                        filter === category ? "border-primary bg-primary text-primary-foreground"
+                          : "bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground")}>
+                      {category}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-4">
@@ -259,20 +273,7 @@ export function FeedView() {
             </div>
           </section>
 
-          <section className="rounded-2xl border bg-card p-5 shadow-sm">
-            <h2 className="font-heading font-bold">Explore topics</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Find conversations that interest you.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {CATEGORIES.map((category) => (
-                <button key={category} type="button" onClick={() => {
-                  changeFilter(category);
-                  document.getElementById("community-feed-heading")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }} className="rounded-full border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
-                  {category}
-                </button>
-              ))}
-            </div>
-          </section>
+
 
           <footer className="px-2 text-[11px] leading-6 text-muted-foreground">
             <span>About</span><span className="px-2">·</span><span>Community guidelines</span><span className="px-2">·</span><span>Privacy</span>

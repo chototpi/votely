@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from "sonner";
 import { usePiAuth } from "@/contexts/pi-auth-context";
 import { clearLegacyPollCaches, createSaver, loadSlices } from "./persist";
-import { LIMITS, type ActionResult, type LedgerEntry, type NewPollInput, type Poll, type PollComment, type PollView } from "./types";
+import { CATEGORIES, LIMITS, type ActionResult, type LedgerEntry, type NewPollInput, type Poll, type PollComment, type PollView } from "./types";
 
 export const VOTE_COST = 0;
 export const POST_COST = 1;
@@ -28,7 +28,7 @@ function normalizePoll(row: any): Poll {
   const createdAt = new Date(row.createdAt).getTime();
   const endsAt = new Date(row.endsAt).getTime();
   return {
-    id: String(row.id), question: String(row.title ?? row.question ?? ""), category: null,
+    id: String(row.id), question: String(row.title ?? row.question ?? ""), category: (row.categoryName && CATEGORIES.includes(row.categoryName) ? row.categoryName : "Other"),
     authorName: String(row.authorName ?? "Pioneer"), createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
     endsAt: Number.isFinite(endsAt) ? endsAt : Date.now(), boost: Number(row.boostAmount ?? row.boost ?? 0),
     options: (Array.isArray(row.options) ? row.options : []).map((o: any) => ({ id: String(o.id), text: String(o.text), votes: Number(o.votes ?? 0) })),
@@ -195,7 +195,7 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     if (options.length < LIMITS.minOptions || options.some((s) => s.length > LIMITS.option)) return { ok: false, reason: "Add 2–6 different options, each 60 characters or fewer." };
     if (!Number.isFinite(input.endsAt) || input.endsAt <= Date.now()) return { ok: false, reason: "Choose a closing date and time in the future." };
     try {
-      const response = await fetch("/api/votely/polls", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ uid: user.uid, accessToken, idempotencyKey: crypto.randomUUID(), title: question, description: input.description?.trim() || null, options: options.map((text, i) => ({ id: `option-${i + 1}`, text })), endsAt: new Date(input.endsAt).toISOString(), boostAmount: input.boost }) });
+      const response = await fetch("/api/votely/polls", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ uid: user.uid, accessToken, idempotencyKey: crypto.randomUUID(), title: question, description: input.description?.trim() || null, category: input.category, options: options.map((text, i) => ({ id: `option-${i + 1}`, text })), endsAt: new Date(input.endsAt).toISOString(), boostAmount: input.boost }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success || !result.data?.poll) { if (result.error === "INSUFFICIENT_VT") setEarnPrompt(`Creating this poll costs ${POST_COST + input.boost} VT. Earn VT before trying again.`); return { ok: false, reason: result.message || result.error || "Unable to create your poll." }; }
       const balance = Number(result.data.vt?.balanceAfter);

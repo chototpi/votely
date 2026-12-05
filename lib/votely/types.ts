@@ -1,11 +1,15 @@
 export const CATEGORIES = [
   "Pi Network",
   "Technology",
+  "Business",
+  "Finance",
   "Lifestyle",
   "Food",
-  "Sports",
+  "Gaming",
   "Entertainment",
-  "Society",
+  "Sports",
+  "Education",
+  "Other",
 ] as const;
 
 export type Category = (typeof CATEGORIES)[number];
