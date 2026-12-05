@@ -150,7 +150,7 @@ export function FeedView() {
               <Sparkles className="size-3" aria-hidden="true" /> A WORLD OF PERSPECTIVES
             </div>
             <h1 className="max-w-2xl font-heading text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-3xl">
-              Every opinion adds a new perspective.
+              EVERY VOICE MATTERS
             </h1>            
           </div>
           <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
