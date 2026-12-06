@@ -45,7 +45,7 @@ export function PollOptions({ poll }: { poll: PollView }) {
                 )}
                 style={{ width: showResults ? `${percent}%` : "0%" }}
               />
-              <span className="relative flex items-center gap-3 px-3.5 py-3">
+              <span className="relative flex items-center gap-2.5 px-3 py-2">
                 <span
                   aria-hidden="true"
                   className={cn(
