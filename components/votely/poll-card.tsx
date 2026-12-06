@@ -63,7 +63,7 @@ export function PollCard({ poll }: { poll: PollView }) {
             {poll.category}
           </span>
         )}
-        <h2 className="font-heading text-xl font-bold leading-snug text-balance sm:text-xl">
+        <h2 className="font-heading text-base font-bold leading-snug text-balance sm:text-lg">
           <button type="button" onClick={() => openPoll(poll.id)} className="text-left">
             {poll.question}
           </button>
