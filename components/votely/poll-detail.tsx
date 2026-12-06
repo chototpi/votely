@@ -83,7 +83,13 @@ export function PollDetail({ pollId }: { pollId: string }) {
           </div>
         </header>
 
-        {poll.coverImage && <img src={poll.coverImage} alt="Poll cover" className="aspect-[16/9] w-full rounded-xl border object-cover" />}
+        {poll.coverImage && (
+          <img
+            src={poll.coverImage}
+            alt="Poll cover"
+            className="block h-auto w-full rounded-xl border object-contain"
+          />
+        )}
         {poll.youtubeUrl && <div className="overflow-hidden rounded-xl border bg-muted"><div className="aspect-video">
           <iframe src={poll.youtubeUrl} title="Related YouTube video" className="h-full w-full" loading="lazy"
             referrerPolicy="strict-origin-when-cross-origin"

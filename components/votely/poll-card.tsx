@@ -30,7 +30,12 @@ export function PollCard({ poll }: { poll: PollView }) {
 
       {poll.coverImage && (
         <button type="button" onClick={() => openPoll(poll.id)} className="group/media overflow-hidden rounded-xl border bg-muted text-left" aria-label="Open poll with cover image">
-          <img src={poll.coverImage} alt="Poll cover" loading="lazy" className="aspect-[16/9] w-full object-cover transition-transform duration-300 group-hover/media:scale-[1.02]" />
+          <img
+            src={poll.coverImage}
+            alt="Poll cover"
+            loading="lazy"
+            className="block h-auto w-full object-contain"
+          />       
         </button>
       )}
       {poll.galleryImages && poll.galleryImages.length > 0 && (
