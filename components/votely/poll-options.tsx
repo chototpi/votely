@@ -34,8 +34,8 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
   const isOwner = Boolean(user?.uid && poll.authorUid && user.uid === poll.authorUid);
   const canSuggest = !isClosed && (poll.allowUserOptions !== false || isOwner);
   const validContribution = Number.isSafeInteger(boostAmount) && boostAmount >= 1 && boostAmount <= vt;
-  const hasMoreOptions = compact && poll.options.length > 3;
-  const visibleOptions = compact && !showAllOptions ? poll.options.slice(0, 3) : poll.options;
+  const hasMoreOptions = compact && poll.options.length > 4;
+  const visibleOptions = compact && !showAllOptions ? poll.options.slice(0, 4) : poll.options;
 
   async function submitOption() {
     if (isAdding) return;
