@@ -19,7 +19,7 @@ import { useVotely } from "@/lib/votely/store";
 import { usePiAuth } from "@/contexts/pi-auth-context";
 import type { PollView } from "@/lib/votely/types";
 
-export function PollOptions({ poll }: { poll: PollView }) {
+export function PollOptions({ poll, compact = false }: { poll: PollView; compact?: boolean }) {
   const { requestVote, addPollOption, vt } = useVotely();
   const { user } = usePiAuth();
   const [addOpen, setAddOpen] = useState(false);
@@ -61,69 +61,78 @@ export function PollOptions({ poll }: { poll: PollView }) {
 
   return (
     <>
-      <ul className="flex flex-col gap-2">
-        {poll.options.map((option) => {
-          const isMine = poll.myVote === option.id;
-          const percent = showResults && poll.total > 0 ? Math.round(option.votes / poll.total * 100) : 0;
-          const isLeading = showResults && option.votes === leadingVotes && poll.total > 0;
-          return (
-            <li key={option.id}>
-              <button
-                type="button"
-                disabled={isMine || isClosed}
-                onClick={() => requestVote(poll.id, option.id)}
-                aria-label={
-                  hasVoted
-                    ? `${option.text}${showResults ? `: ${percent} percent` : ""}${isMine ? ", your vote" : ""}`
-                    : `Vote for ${option.text}`
-                }
-                className={cn(
-                  "relative w-full overflow-hidden rounded-xl border bg-card text-left transition-colors",
-                  !isMine && !isClosed && "hover:border-primary/60 active:scale-[0.99]",
-                  isClosed && "cursor-not-allowed opacity-75",
-                  isMine && "border-primary",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn("absolute inset-y-0 left-0 transition-[width] duration-700 ease-out", isMine ? "bg-primary/25" : "bg-secondary")}
-                  style={{ width: showResults ? `${percent}%` : "0%" }}
-                />
-                <span className="relative flex items-center gap-2.5 px-2 py-2">
-                  <span aria-hidden="true" className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-                    isMine ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
-                    showResults && !isMine && "border-transparent",
-                  )}>
-                    {isMine && <Check className="size-3" strokeWidth={3} />}
-                  </span>
-                  <span className={cn("min-w-0 flex-1 text-pretty text-sm", (isMine || isLeading) && "font-semibold")}>
-                    {option.text}
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end leading-tight">
-                    {showResults && <><span className="text-sm font-semibold tabular-nums">{percent}%</span><span className="text-xs text-muted-foreground tabular-nums">{formatCount(option.votes)}</span></>}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-        {canSuggest && (
-          <li>
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-3 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary/10 active:scale-[0.99]"
-            >
-              <PlusCircle className="size-4" />
-              Add your own option
-            </button>
-          </li>
+      <div
+        className={cn(
+          "min-w-0",
+          compact && "max-h-[148px] overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_transparent]",
         )}
-        {!hasVoted && !isClosed && <li className="px-1 text-[11px] text-muted-foreground">Vote to reveal the results. You can change your vote later.</li>}
-        {isClosed && <li className="px-1 text-[11px] font-medium text-muted-foreground">This poll has closed. Voting and vote changes are no longer available.</li>}
-        {hasVoted && !isClosed && <li className="px-1 text-[11px] text-muted-foreground">Your vote is counted. Select another option to change it.</li>}
-      </ul>
+        role="region"
+        aria-label="Poll options"
+      >
+        <ul className="flex flex-col gap-2">
+          {poll.options.map((option) => {
+            const isMine = poll.myVote === option.id;
+            const percent = showResults && poll.total > 0 ? Math.round(option.votes / poll.total * 100) : 0;
+            const isLeading = showResults && option.votes === leadingVotes && poll.total > 0;
+            return (
+              <li key={option.id}>
+                <button
+                  type="button"
+                  disabled={isMine || isClosed}
+                  onClick={() => requestVote(poll.id, option.id)}
+                  aria-label={
+                    hasVoted
+                      ? `${option.text}${showResults ? `: ${percent} percent` : ""}${isMine ? ", your vote" : ""}`
+                      : `Vote for ${option.text}`
+                  }
+                  className={cn(
+                    "relative w-full overflow-hidden rounded-xl border bg-card text-left transition-colors",
+                    !isMine && !isClosed && "hover:border-primary/60 active:scale-[0.99]",
+                    isClosed && "cursor-not-allowed opacity-75",
+                    isMine && "border-primary",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn("absolute inset-y-0 left-0 transition-[width] duration-700 ease-out", isMine ? "bg-primary/25" : "bg-secondary")}
+                    style={{ width: showResults ? `${percent}%` : "0%" }}
+                  />
+                  <span className="relative flex items-center gap-2.5 px-2 py-2">
+                    <span aria-hidden="true" className={cn(
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
+                      isMine ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+                      showResults && !isMine && "border-transparent",
+                    )}>
+                      {isMine && <Check className="size-3" strokeWidth={3} />}
+                    </span>
+                    <span className={cn("min-w-0 flex-1 text-pretty text-sm", (isMine || isLeading) && "font-semibold")}>
+                      {option.text}
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end leading-tight">
+                      {showResults && <><span className="text-sm font-semibold tabular-nums">{percent}%</span><span className="text-xs text-muted-foreground tabular-nums">{formatCount(option.votes)}</span></>}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {canSuggest && (
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary/10 active:scale-[0.99]"
+        >
+          <PlusCircle className="size-4" />
+          Add your own option
+        </button>
+      )}
+
+      {!hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Vote to reveal the results. You can change your vote later.</p>}
+      {isClosed && <p className="px-1 text-[11px] font-medium text-muted-foreground">This poll has closed. Voting and vote changes are no longer available.</p>}
+      {hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Your vote is counted. Select another option to change it.</p>}
 
       <Drawer open={addOpen} onOpenChange={(open) => { if (!isAdding) setAddOpen(open); }}>
         <DrawerContent>

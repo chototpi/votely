@@ -72,7 +72,7 @@ export function PollCard({ poll }: { poll: PollView }) {
 
 
 
-      <PollOptions poll={poll} />
+      <PollOptions poll={poll} compact />
 
       <footer className="flex items-center justify-between gap-3 border-t pt-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
