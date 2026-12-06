@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Minus, Plus, PlusCircle, Rocket } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Minus, Plus, PlusCircle, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
   const { requestVote, addPollOption, vt } = useVotely();
   const { user } = usePiAuth();
   const [addOpen, setAddOpen] = useState(false);
+  const [showAllOptions, setShowAllOptions] = useState(false);
   const [optionText, setOptionText] = useState("");
   const [boostAmount, setBoostAmount] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
@@ -33,6 +34,8 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
   const isOwner = Boolean(user?.uid && poll.authorUid && user.uid === poll.authorUid);
   const canSuggest = !isClosed && (poll.allowUserOptions !== false || isOwner);
   const validContribution = Number.isSafeInteger(boostAmount) && boostAmount >= 1 && boostAmount <= vt;
+  const hasMoreOptions = compact && poll.options.length > 3;
+  const visibleOptions = compact && !showAllOptions ? poll.options.slice(0, 3) : poll.options;
 
   async function submitOption() {
     if (isAdding) return;
@@ -62,15 +65,12 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
   return (
     <>
       <div
-        className={cn(
-          "min-w-0",
-          compact && "max-h-[148px] overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_transparent]",
-        )}
+        className="min-w-0"
         role="region"
         aria-label="Poll options"
       >
         <ul className="flex flex-col gap-2">
-          {poll.options.map((option) => {
+          {visibleOptions.map((option) => {
             const isMine = poll.myVote === option.id;
             const percent = showResults && poll.total > 0 ? Math.round(option.votes / poll.total * 100) : 0;
             const isLeading = showResults && option.votes === leadingVotes && poll.total > 0;
@@ -119,6 +119,21 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
         </ul>
       </div>
 
+      {hasMoreOptions && (
+        <button
+          type="button"
+          onClick={() => setShowAllOptions((value) => !value)}
+          aria-expanded={showAllOptions}
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 active:bg-primary/10"
+        >
+          {showAllOptions ? (
+            <>Show less <ChevronUp className="size-4" aria-hidden="true" /></>
+          ) : (
+            <>Show all {poll.options.length} options <ChevronDown className="size-4" aria-hidden="true" /></>
+          )}
+        </button>
+      )}
+
       {canSuggest && (
         <button
           type="button"
@@ -130,9 +145,9 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
         </button>
       )}
 
-      {!hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Vote to reveal the results. You can change your vote later.</p>}
-      {isClosed && <p className="px-1 text-[11px] font-medium text-muted-foreground">This poll has closed. Voting and vote changes are no longer available.</p>}
-      {hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Your vote is counted. Select another option to change it.</p>}
+      {!compact && !hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Vote to reveal the results. You can change your vote later.</p>}
+      {!compact && isClosed && <p className="px-1 text-[11px] font-medium text-muted-foreground">This poll has closed. Voting and vote changes are no longer available.</p>}
+      {!compact && hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Your vote is counted. Select another option to change it.</p>}
 
       <Drawer open={addOpen} onOpenChange={(open) => { if (!isAdding) setAddOpen(open); }}>
         <DrawerContent>
