@@ -99,13 +99,13 @@ export function CreateView() {
       <div className="flex flex-col gap-3">
         <div>
           <h3 className="text-sm font-semibold">Answer options</h3>
-          <p className="mt-1 text-xs text-muted-foreground">Add between {LIMITS.minOptions} and {LIMITS.maxOptions} choices.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Add at least {LIMITS.minOptions} choices. You can add more whenever you need.</p>
         </div>
         {options.map((option, index) => <div key={index} className="flex items-center gap-2">
           <Input value={option} onChange={(e) => setOptions((current) => current.map((item, i) => i === index ? e.target.value : item))} maxLength={LIMITS.option} placeholder={`Option ${index + 1}`} aria-label={`Option ${index + 1}`} className="bg-background" required />
           {options.length > LIMITS.minOptions && <Button type="button" variant="ghost" size="icon" aria-label={`Remove option ${index + 1}`} onClick={() => setOptions((current) => current.filter((_, i) => i !== index))}>×</Button>}
         </div>)}
-        {options.length < LIMITS.maxOptions && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setOptions((current) => [...current, ""])}>Add option</Button>}
+        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setOptions((current) => [...current, ""])}>Add option</Button>
       </div>
 
       <div>

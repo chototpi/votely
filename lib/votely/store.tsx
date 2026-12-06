@@ -17,7 +17,7 @@ interface VotelyContextValue {
   status: Status; retryLoad: () => void; me: string; vt: number; ledger: LedgerEntry[]; polls: PollView[]; pollsById: Map<string, PollView>;
   comments: PollComment[]; knownUsers: string[]; rankVersion: number; flash: Flash | null; pendingVote: PendingVote | null;
   earnPrompt: string | null; adOpen: boolean; requestVote: (pollId: string, optionId: string) => void; confirmVote: () => Promise<void>;
-  cancelVote: () => void; createPoll: (input: NewPollInput) => Promise<ActionResult>; boostPoll: (pollId: string, amount: number) => Promise<ActionResult>;
+  cancelVote: () => void; createPoll: (input: NewPollInput) => Promise<ActionResult>; boostPoll: (pollId: string, amount: number) => Promise<ActionResult>; addPollOption: (pollId: string, text: string) => Promise<ActionResult>;
   extendPoll: (pollId: string, days: number) => ActionResult; addComment: (pollId: string, text: string, parentId: string | null) => ActionResult;
   openAd: () => void; closeAd: () => void; promptEarn: (reason: string) => void; dismissEarnPrompt: () => void; refresh: () => Promise<void>;
 }
@@ -190,9 +190,9 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     if (!user) { toast("Sign in with Pi to create a poll."); void login(); return { ok: false, reason: "Please sign in with Pi first." }; }
     if (!accessToken) return { ok: false, reason: "Your Pi session is unavailable. Please sign in again." };
     const question = input.question.trim();
-    const options = input.options.map((s) => s.trim()).filter((s, i, all) => s && all.findIndex((v) => v.toLowerCase() === s.toLowerCase()) === i).slice(0, LIMITS.maxOptions);
+    const options = input.options.map((s) => s.trim()).filter((s, i, all) => s && all.findIndex((v) => v.toLowerCase() === s.toLowerCase()) === i);
     if (question.length < 5 || question.length > LIMITS.question) return { ok: false, reason: "Your question must be between 5 and 140 characters." };
-    if (options.length < LIMITS.minOptions || options.some((s) => s.length > LIMITS.option)) return { ok: false, reason: "Add 2–6 different options, each 60 characters or fewer." };
+    if (options.length < LIMITS.minOptions || options.some((s) => s.length > LIMITS.option)) return { ok: false, reason: "Add at least 2 different options, each 60 characters or fewer." };
     if (!Number.isFinite(input.endsAt) || input.endsAt <= Date.now()) return { ok: false, reason: "Choose a closing date and time in the future." };
     try {
       const response = await fetch("/api/votely/polls", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ uid: user.uid, accessToken, idempotencyKey: crypto.randomUUID(), title: question, description: input.description?.trim() || null, category: input.category, options: options.map((text, i) => ({ id: `option-${i + 1}`, text })), endsAt: new Date(input.endsAt).toISOString(), boostAmount: input.boost, coverImage: input.coverImage ?? null, youtubeUrl: input.youtubeUrl ?? null }) });
@@ -263,6 +263,56 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
       return { ok: false, reason: "Unable to connect to Votely. Please try again." };
     }
   }, [user, accessToken, login, commitWallet, loadPolls]);
+  const addPollOption = useCallback(async (pollId: string, text: string): Promise<ActionResult> => {
+    const optionText = text.trim();
+    if (!user || !accessToken) {
+      toast("Sign in with Pi to add an option.");
+      if (!user) void login();
+      return { ok: false, reason: "Please sign in with Pi first." };
+    }
+    if (!/^\d{1,20}$/.test(pollId) || !optionText || optionText.length > LIMITS.option) {
+      return { ok: false, reason: "Enter an option of 1–60 characters." };
+    }
+    const currentPoll = dataRef.current.polls.find((poll) => poll.id === pollId);
+    if (!currentPoll || currentPoll.endsAt <= Date.now()) return { ok: false, reason: "Only active polls can receive new options." };
+    if (currentPoll.options.some((option) => option.text.trim().toLowerCase() === optionText.toLowerCase())) {
+      return { ok: false, reason: "This option already exists in the poll." };
+    }
+    try {
+      const response = await fetch("/api/votely/polls/options/add", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ uid: user.uid, accessToken, pollId, text: optionText, idempotencyKey: crypto.randomUUID() }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true || !result.option) {
+        if (result.error === "INSUFFICIENT_VT") setEarnPrompt("Adding an option costs 1 VT. Earn VT before trying again.");
+        return { ok: false, reason: result.message || result.error || "Unable to add this option." };
+      }
+      const balance = Number(result.vt?.balanceAfter);
+      const current = dataRef.current;
+      const polls = current.polls.map((poll) => poll.id !== pollId ? poll : {
+        ...poll,
+        boost: Number(result.poll?.boostAmount ?? (poll.boost + 1)),
+        options: [...poll.options, { id: String(result.option.id), text: String(result.option.text), votes: 0 }],
+      });
+      commitWallet({
+        ...current,
+        polls,
+        ...(Number.isSafeInteger(balance) && balance >= 0 ? {
+          vt: balance,
+          ledger: [{ id: newId("tx"), kind: "spend" as const, amount: 1, label: `Added an option to poll #${pollId}`, at: Date.now() }, ...current.ledger].slice(0, LIMITS.maxLedger),
+        } : {}),
+      });
+      await loadPolls();
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("votely:wallet-refresh"));
+      toast.success("Option added. 1 VT was deducted.");
+      return { ok: true, id: String(result.option.id) };
+    } catch (error) {
+      console.error("[Votely] Add poll option failed", error);
+      return { ok: false, reason: "Unable to connect to Votely. Please try again." };
+    }
+  }, [user, accessToken, login, commitWallet, loadPolls]);
+
   const extendPoll = useCallback((_id: string, _days: number) => unavailableAction(), [unavailableAction]);
   const addComment = useCallback((_id: string, _text: string, _parent: string | null) => unavailableAction(), [unavailableAction]);
   const refresh = useCallback(async () => { await loadPolls(); setRankVersion((v) => v + 1); }, [loadPolls]);
@@ -279,7 +329,7 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
   }), [data]);
   const pollsById = useMemo(() => new Map(polls.map((p) => [p.id, p])), [polls]);
   const knownUsers = useMemo(() => Array.from(new Set(polls.map((p) => p.authorName))), [polls]);
-  const value = useMemo<VotelyContextValue>(() => ({ status, retryLoad: () => setLoadAttempt((n) => n + 1), me, vt: data.vt, ledger: data.ledger, polls, pollsById, comments: [], knownUsers, rankVersion, flash, pendingVote, earnPrompt, adOpen, requestVote, confirmVote, cancelVote, createPoll, boostPoll, extendPoll, addComment, openAd, closeAd, promptEarn, dismissEarnPrompt, refresh }), [status, me, data.vt, data.ledger, polls, pollsById, knownUsers, rankVersion, flash, pendingVote, earnPrompt, adOpen, requestVote, confirmVote, cancelVote, createPoll, boostPoll, extendPoll, addComment, openAd, closeAd, promptEarn, dismissEarnPrompt, refresh]);
+  const value = useMemo<VotelyContextValue>(() => ({ status, retryLoad: () => setLoadAttempt((n) => n + 1), me, vt: data.vt, ledger: data.ledger, polls, pollsById, comments: [], knownUsers, rankVersion, flash, pendingVote, earnPrompt, adOpen, requestVote, confirmVote, cancelVote, createPoll, boostPoll, addPollOption, extendPoll, addComment, openAd, closeAd, promptEarn, dismissEarnPrompt, refresh }), [status, me, data.vt, data.ledger, polls, pollsById, knownUsers, rankVersion, flash, pendingVote, earnPrompt, adOpen, requestVote, confirmVote, cancelVote, createPoll, boostPoll, addPollOption, extendPoll, addComment, openAd, closeAd, promptEarn, dismissEarnPrompt, refresh]);
   return <VotelyContext.Provider value={value}>{children}</VotelyContext.Provider>;
 }
 export function useVotely() { const context = useContext(VotelyContext); if (!context) throw new Error("useVotely must be used within VotelyProvider"); return context; }

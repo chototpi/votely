@@ -25,12 +25,14 @@ export function BackBar({ label }: { label: string }) {
 }
 
 export function PollDetail({ pollId }: { pollId: string }) {
-  const { pollsById, me, boostPoll, extendPoll, vt } = useVotely();
+  const { pollsById, me, boostPoll, addPollOption, extendPoll, vt } = useVotely();
   const [extensionDays, setExtensionDays] = useState(1);
   const [boostAmount, setBoostAmount] = useState("1");
   const parsedBoostAmount = Number(boostAmount);
   const validBoostAmount = Number.isSafeInteger(parsedBoostAmount) && parsedBoostAmount > 0 && parsedBoostAmount <= vt;
   const [boosting, setBoosting] = useState(false);
+  const [newOption, setNewOption] = useState("");
+  const [addingOption, setAddingOption] = useState(false);
   const poll = pollsById.get(pollId);
 
   if (!poll) {
@@ -51,6 +53,18 @@ export function PollDetail({ pollId }: { pollId: string }) {
   function handleExtend() {
     const result = extendPoll(pollId, extensionDays);
     if (!result.ok && result.reason !== "Not enough VT.") toast.error(result.reason);
+  }
+
+  async function handleAddOption() {
+    if (addingOption) return;
+    setAddingOption(true);
+    try {
+      const result = await addPollOption(pollId, newOption);
+      if (!result.ok) toast.error(result.reason);
+      else setNewOption("");
+    } finally {
+      setAddingOption(false);
+    }
   }
 
   async function handleBoost() {
@@ -112,6 +126,28 @@ export function PollDetail({ pollId }: { pollId: string }) {
         )}
 
         <PollOptions poll={poll} />
+
+        {!isClosed && (
+          <section className="flex flex-col gap-2 rounded-xl border bg-secondary p-3">
+            <div>
+              <p className="text-sm font-semibold">Add an option</p>
+              <p className="text-xs text-muted-foreground">Anyone can suggest another choice. Adding an option costs 1 VT · Your balance: {vt} VT.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="New poll option"
+                value={newOption}
+                onChange={(event) => setNewOption(event.target.value)}
+                maxLength={60}
+                placeholder="Enter a new option"
+                className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+              />
+              <Button size="sm" onClick={handleAddOption} disabled={addingOption || !newOption.trim() || newOption.trim().length > 60 || vt < 1} className="shrink-0">
+                {addingOption ? "Adding..." : "Add · 1 VT"}
+              </Button>
+            </div>
+          </section>
+        )}
 
         <div className="flex flex-col gap-1 text-sm text-muted-foreground" aria-live="polite">
           <span className="font-medium text-foreground">{pluralize(poll.total, "vote")} so far</span>

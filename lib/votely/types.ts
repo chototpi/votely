@@ -21,7 +21,6 @@ export const LIMITS = {
   question: 140,
   option: 60,
   minOptions: 2,
-  maxOptions: 6,
   comment: 280,
   maxOwnPolls: 30,
   maxOwnComments: 120,
