@@ -16,7 +16,7 @@ const PULL_THRESHOLD = 56;
 const FEED_BANNERS = ["/banner.jpg", "/banner2.jpg", "/banner3.jpg"];
 
 export function FeedView() {
-  const { polls, rankVersion, refresh } = useVotely();
+  const { polls, rankVersion, refresh, status } = useVotely();
   const { setTab, openPoll } = useNav();
   const [mode, setMode] = useState<FeedMode>("sponsored");
   const [filter, setFilter] = useState<CategoryFilter>("All");
@@ -220,7 +220,12 @@ export function FeedView() {
 
             <div className="flex flex-col gap-4">
               {shown.map((poll) => <PollCard key={poll.id} poll={poll} />)}
-              {shown.length === 0 && (
+              {shown.length === 0 && status === "loading" && (
+                <p className="py-8 text-center text-sm text-muted-foreground" role="status">
+                  Loading polls…
+                </p>
+              )}
+              {shown.length === 0 && status !== "loading" && (
                 <div className="rounded-2xl border border-dashed bg-card px-6 py-12 text-center">
                   <Compass className="mx-auto size-8 text-muted-foreground/60" />
                   <h3 className="mt-3 font-semibold">{mode === "ended" ? "No ended polls yet" : mode === "sponsored" ? "No sponsored polls yet" : "No polls here yet"}</h3>

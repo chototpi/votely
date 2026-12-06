@@ -3,7 +3,6 @@
 import { Check, Coins, House, PlusCircle, Search, User, ChevronDown, LogOut } from "lucide-react";
 import type { ComponentType } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import {
   DropdownMenu,
@@ -164,16 +163,6 @@ function CurrentView() {
 
 function Shell() {
   const { status, retryLoad } = useVotely();
-
-  if (status === "loading") {
-    return (
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6" role="status" aria-label="Loading Votely">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
-      </div>
-    );
-  }
 
   if (status === "error") {
     return (
