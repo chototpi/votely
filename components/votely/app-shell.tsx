@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Coins, House, PlusCircle, Search, User, ChevronDown, LogOut } from "lucide-react";
-import type { ComponentType } from "react";
+import { Check, Coins, House, PlusCircle, Search, User, ChevronDown, LogOut, ArrowUp } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import {
@@ -35,11 +35,43 @@ const TABS: { id: Tab; label: string; icon: ComponentType<{ className?: string }
 
 function Header() {
   const { setTab } = useNav();
+  const [isHidden, setIsHidden] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const previousScrollY = useRef(0);
+
+  useEffect(() => {
+    previousScrollY.current = window.scrollY;
+
+    const handleScroll = () => {
+      const currentScrollY = Math.max(0, window.scrollY);
+      const difference = currentScrollY - previousScrollY.current;
+
+      setShowBackToTop(currentScrollY > 160);
+
+      if (currentScrollY <= 80) {
+        setIsHidden(false);
+      } else if (difference > 4) {
+        setIsHidden(true);
+      } else if (difference < -4) {
+        setIsHidden(false);
+      }
+
+      previousScrollY.current = currentScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
   const { user, isAuthenticated, isLoading, login, logout } = usePiAuth();
   const { vt } = useVotely();
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
+    <header
+      className={cn(
+        "sticky top-0 z-30 border-b bg-background/90 backdrop-blur transition-transform duration-300 ease-in-out",
+        isHidden ? "-translate-y-full" : "translate-y-0",
+      )}
+    >
       <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-2 px-4">
         <button
           type="button"
@@ -53,7 +85,20 @@ function Header() {
           <span className="font-heading text-xl font-extrabold">Votely</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
+          {showBackToTop && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-9 rounded-full"
+              aria-label="Back to top"
+              title="Back to top"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            >
+              <ArrowUp className="size-5" aria-hidden="true" />
+            </Button>
+          )}
           {isAuthenticated && user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
