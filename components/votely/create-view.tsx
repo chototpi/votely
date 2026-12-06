@@ -16,7 +16,7 @@ export function CreateView() {
   const { setTab, openPoll } = useNav();
   const [question, setQuestion] = useState("");
   const [description, setDescription] = useState("");
-  const [options, setOptions] = useState(["", ""]);
+  const [options, setOptions] = useState(["", "", "", ""]);
   const [boostInput, setBoostInput] = useState("0");
   const boost = boostInput === "" ? 0 : Number(boostInput);
   const boostIsValid = /^\d+$/.test(boostInput) && Number.isSafeInteger(boost) && boost >= 0 && boost <= Number.MAX_SAFE_INTEGER - POST_COST;
@@ -61,7 +61,7 @@ export function CreateView() {
       }
       const result = await createPoll({ question, description, options, category: category || null, boost, allowUserOptions, endsAt: new Date(endsAtLocal).getTime(), coverImage, youtubeUrl: youtubeUrl.trim() || null });
       if (!result.ok) { if (result.reason !== "Not enough VT.") toast.error(result.reason); return; }
-      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoostInput("0"); setCategory(""); setAllowUserOptions(true); setCoverFile(null); setCoverPreview(null); setYoutubeUrl("");
+      setQuestion(""); setDescription(""); setOptions(["", "", "", ""]); setBoostInput("0"); setCategory(""); setAllowUserOptions(true); setCoverFile(null); setCoverPreview(null); setYoutubeUrl("");
       setTab("home");
       if (result.id) openPoll(result.id);
     } finally { setIsSubmitting(false); }

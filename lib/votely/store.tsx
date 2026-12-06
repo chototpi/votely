@@ -73,59 +73,100 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     setStatus("loading");
     const initialize = async () => {
-      let wallet = { vt: 0, ledger: [] as LedgerEntry[] };
-      if (user?.uid) {
-        try {
-          clearLegacyPollCaches(user.uid);
-          const slices = await loadSlices(user.uid);
-          const saved = slices.wallet;
-          if (saved && typeof saved.vt === "number") wallet = { vt: Math.max(0, Math.floor(saved.vt)), ledger: Array.isArray(saved.ledger) ? saved.ledger as LedgerEntry[] : [] };
-        } catch (error) { console.warn("[Votely] Wallet cache unavailable", error); }
-      }
-      // Always prefer the authenticated database wallet over a browser cache.
-      if (user?.uid && accessToken) {
-        try {
-          const walletResponse = await fetch("/api/votely/vt/wallet", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            cache: "no-store",
-            body: JSON.stringify({ uid: user.uid, accessToken }),
-          });
-          const walletResult = await walletResponse.json().catch(() => ({}));
-          if (walletResponse.ok && walletResult.success === true) {
-            const authoritativeBalance = Number(walletResult.balance ?? 0);
-            if (Number.isSafeInteger(authoritativeBalance) && authoritativeBalance >= 0) {
-              wallet.vt = authoritativeBalance;
+      // Load the local wallet cache and refresh the authoritative wallet in parallel
+      // with the poll feed. Previously these network requests ran one after another.
+      const walletPromise = (async () => {
+        let wallet = { vt: 0, ledger: [] as LedgerEntry[] };
+        if (user?.uid) {
+          try {
+            clearLegacyPollCaches(user.uid);
+            const slices = await loadSlices(user.uid);
+            const saved = slices.wallet;
+            if (saved && typeof saved.vt === "number") {
+              wallet = {
+                vt: Math.max(0, Math.floor(saved.vt)),
+                ledger: Array.isArray(saved.ledger) ? saved.ledger as LedgerEntry[] : [],
+              };
             }
-            if (Array.isArray(walletResult.entries)) {
-              wallet.ledger = walletResult.entries.map((entry: any) => {
-                const amount = Number(entry.amount ?? 0);
-                const createdAt = entry.createdAt ? new Date(entry.createdAt).getTime() : Date.now();
-                return {
-                  id: String(entry.id),
-                  kind: amount >= 0 ? "earn" as const : "spend" as const,
-                  amount: Math.abs(amount),
-                  label: String(entry.description || entry.transactionType || "VT transaction"),
-                  at: Number.isFinite(createdAt) ? createdAt : Date.now(),
-                };
-              });
-            }
-          } else {
-            console.warn("[Votely] Could not refresh authoritative wallet", walletResult);
+          } catch (error) {
+            console.warn("[Votely] Wallet cache unavailable", error);
           }
-        } catch (error) {
-          console.warn("[Votely] Authoritative wallet request failed", error);
         }
+
+        // The database remains authoritative; the local cache is display-only.
+        if (user?.uid && accessToken) {
+          try {
+            const walletResponse = await fetch("/api/votely/vt/wallet", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              cache: "no-store",
+              body: JSON.stringify({ uid: user.uid, accessToken }),
+            });
+            const walletResult = await walletResponse.json().catch(() => ({}));
+            if (walletResponse.ok && walletResult.success === true) {
+              const authoritativeBalance = Number(walletResult.balance ?? 0);
+              if (Number.isSafeInteger(authoritativeBalance) && authoritativeBalance >= 0) {
+                wallet.vt = authoritativeBalance;
+              }
+              if (Array.isArray(walletResult.entries)) {
+                wallet.ledger = walletResult.entries.map((entry: any) => {
+                  const amount = Number(entry.amount ?? 0);
+                  const createdAt = entry.createdAt ? new Date(entry.createdAt).getTime() : Date.now();
+                  return {
+                    id: String(entry.id),
+                    kind: amount >= 0 ? "earn" as const : "spend" as const,
+                    amount: Math.abs(amount),
+                    label: String(entry.description || entry.transactionType || "VT transaction"),
+                    at: Number.isFinite(createdAt) ? createdAt : Date.now(),
+                  };
+                });
+              }
+            } else {
+              console.warn("[Votely] Could not refresh authoritative wallet", walletResult);
+            }
+          } catch (error) {
+            console.warn("[Votely] Authoritative wallet request failed", error);
+          }
+        }
+        return wallet;
+      })();
+
+      try {
+        const [walletResult, pollsResult] = await Promise.allSettled([
+          walletPromise,
+          loadPolls(),
+        ]);
+        if (cancelled) return;
+
+        if (walletResult.status === "fulfilled") {
+          // Merge with the latest state so the poll data loaded in parallel is preserved.
+          const initial = { ...dataRef.current, ...walletResult.value };
+          dataRef.current = initial;
+          setData(initial);
+        } else {
+          console.warn("[Votely] Wallet initialization failed", walletResult.reason);
+        }
+
+        if (pollsResult.status === "rejected") throw pollsResult.reason;
+
+        if (user?.uid) {
+          saverRef.current?.dispose();
+          saverRef.current = createSaver({
+            uid: user.uid,
+            read: () => ({ vt: dataRef.current.vt, ledger: dataRef.current.ledger }),
+            onFailure: () => toast.error("Couldn't save wallet cache."),
+            onRecovered: () => {},
+          });
+        } else {
+          saverRef.current?.dispose();
+          saverRef.current = null;
+        }
+
+        setStatus("ready");
+      } catch (error) {
+        console.error("[Votely] Poll loading failed", error);
+        if (!cancelled) setStatus("error");
       }
-      if (cancelled) return;
-      const initial = { ...emptyData(), ...wallet };
-      dataRef.current = initial; setData(initial);
-      if (user?.uid) {
-        saverRef.current?.dispose();
-        saverRef.current = createSaver({ uid: user.uid, read: () => ({ vt: dataRef.current.vt, ledger: dataRef.current.ledger }), onFailure: () => toast.error("Couldn't save wallet cache."), onRecovered: () => {} });
-      } else { saverRef.current?.dispose(); saverRef.current = null; }
-      try { await loadPolls(); if (!cancelled) setStatus("ready"); }
-      catch (error) { console.error("[Votely] Poll loading failed", error); if (!cancelled) setStatus("error"); }
     };
     void initialize();
     return () => { cancelled = true; saverRef.current?.dispose(); saverRef.current = null; };
