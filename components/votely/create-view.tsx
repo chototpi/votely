@@ -21,6 +21,7 @@ export function CreateView() {
   const boost = boostInput === "" ? 0 : Number(boostInput);
   const boostIsValid = /^\d+$/.test(boostInput) && Number.isSafeInteger(boost) && boost >= 0 && boost <= Number.MAX_SAFE_INTEGER - POST_COST;
   const [category, setCategory] = useState<Category | "">("");
+  const [allowUserOptions, setAllowUserOptions] = useState(true);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState("");
@@ -58,9 +59,9 @@ export function CreateView() {
         }
         coverImage = uploadResult.imageUrl;
       }
-      const result = await createPoll({ question, description, options, category: category || null, boost, endsAt: new Date(endsAtLocal).getTime(), coverImage, youtubeUrl: youtubeUrl.trim() || null });
+      const result = await createPoll({ question, description, options, category: category || null, boost, allowUserOptions, endsAt: new Date(endsAtLocal).getTime(), coverImage, youtubeUrl: youtubeUrl.trim() || null });
       if (!result.ok) { if (result.reason !== "Not enough VT.") toast.error(result.reason); return; }
-      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoostInput("0"); setCategory(""); setCoverFile(null); setCoverPreview(null); setYoutubeUrl("");
+      setQuestion(""); setDescription(""); setOptions(["", ""]); setBoostInput("0"); setCategory(""); setAllowUserOptions(true); setCoverFile(null); setCoverPreview(null); setYoutubeUrl("");
       setTab("home");
       if (result.id) openPoll(result.id);
     } finally { setIsSubmitting(false); }
@@ -108,6 +109,20 @@ export function CreateView() {
         <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setOptions((current) => [...current, ""])}>Add option</Button>
       </div>
 
+      <div className="flex items-center justify-between gap-4 rounded-xl border bg-background p-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Allow users to add options</p>
+          <p className="mt-1 text-xs text-muted-foreground">Let the community suggest new choices. Each added option requires a VT contribution.</p>
+        </div>
+        <input
+          type="checkbox"
+          checked={allowUserOptions}
+          onChange={(event) => setAllowUserOptions(event.target.checked)}
+          disabled={isSubmitting}
+          aria-label="Allow users to add options"
+          className="size-5 shrink-0 accent-primary"
+        />
+      </div>
       <div>
         <h3 className="text-sm font-semibold">Poll settings</h3>
         <p className="mt-1 text-xs text-muted-foreground">Choose when voting should close.</p>

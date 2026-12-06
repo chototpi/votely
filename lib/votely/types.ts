@@ -39,6 +39,8 @@ export interface Poll {
   options: PollOption[];
   category: Category | null;
   authorName: string;
+  authorUid?: string | null;
+  allowUserOptions?: boolean;
   createdAt: number;
   endsAt: number;
   boost: number;
@@ -95,6 +97,7 @@ export interface NewPollInput {
   youtubeUrl?: string | null;
   galleryImages?: string[];
   endsAt: number;
+  allowUserOptions: boolean;
 }
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; reason: string };

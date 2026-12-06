@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
       boostAmount,
       coverImage,
       youtubeUrl,
+      allowUserOptions: body.allowUserOptions !== false,
     };
 
     return await forwardVotelyPaymentRequest("/api/votely/polls", payload, uid);
