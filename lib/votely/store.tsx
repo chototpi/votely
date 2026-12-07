@@ -209,14 +209,15 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     const poll = dataRef.current.polls.find((item) => item.id === pollId);
     if (!poll || poll.endsAt <= Date.now()) { toast.error("This poll is closed or unavailable."); return; }
     if (!poll.options.some((option) => option.id === optionId)) return;
-    if (dataRef.current.myVotes[pollId] === optionId) return;
     setPendingVote({ pollId, optionId });
   }, [user, accessToken, login]);
   const cancelVote = useCallback(() => setPendingVote(null), []);
   const confirmVote = useCallback(async (boostAmount: number) => {
     if (!pendingVote || !user || !accessToken) return;
     const selected = pendingVote;
-    const isChangingVote = Boolean(dataRef.current.myVotes[selected.pollId]);
+    const previousVote = dataRef.current.myVotes[selected.pollId] ?? null;
+    const isChangingVote = Boolean(previousVote);
+    const isSameVote = previousVote === selected.optionId;
     const voteCost = isChangingVote ? 0 : VOTE_COST;
     const totalCost = voteCost + boostAmount;
     if (!Number.isSafeInteger(boostAmount) || boostAmount < 0 || !Number.isSafeInteger(totalCost) || totalCost > dataRef.current.vt) {
@@ -267,8 +268,10 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
           setCurrent({ ...current, polls, myVotes: { ...current.myVotes, [selected.pollId]: String(result.myVote) } });
         }
       }
-      if (boostAmount > 0) toast.success(`Your vote is saved${!isChangingVote ? ` (${VOTE_COST} VT)` : ""} and ${boostAmount} VT Booster added to this option.`);
+      if (boostAmount > 0 && isSameVote) toast.success(`${boostAmount} VT Booster added to your selected option. Your vote is unchanged.`);
+      else if (boostAmount > 0) toast.success(`Your vote is saved${!isChangingVote ? ` (${VOTE_COST} VT)` : ""} and ${boostAmount} VT Booster added to this option.`);
       else if (!isChangingVote) toast.success(`Your first vote is saved. ${VOTE_COST} VT has been deducted.`);
+      else if (isSameVote) toast("Your existing vote remains unchanged.");
       else toast.success("Your vote has been changed for free.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to save your vote."); }
   }, [pendingVote, user, accessToken, setCurrent, commitWallet]);

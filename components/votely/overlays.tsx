@@ -43,6 +43,7 @@ export function VoteConfirmDrawer() {
   };
   const option = poll?.options.find((o) => o.id === shown?.optionId);
   const isChangingVote = Boolean(poll?.myVote);
+  const isSameVote = Boolean(poll?.myVote && poll.myVote === shown?.optionId);
   const baseVoteCost = isChangingVote ? 0 : VOTE_COST;
   const availableForBooster = Math.max(0, vt - baseVoteCost);
   const totalCost = baseVoteCost + boostAmount;
@@ -52,7 +53,7 @@ export function VoteConfirmDrawer() {
       <DrawerContent>
         <div className="mx-auto w-full max-w-xl">
           <DrawerHeader>
-            <DrawerTitle>{isChangingVote ? "Change your vote" : "Confirm your vote"}</DrawerTitle>
+            <DrawerTitle>{isSameVote ? "Boost your selected option" : isChangingVote ? "Change your vote" : "Confirm your vote"}</DrawerTitle>
             <DrawerDescription>{poll?.question}</DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-col gap-3 px-4">
@@ -60,7 +61,7 @@ export function VoteConfirmDrawer() {
               <Check className="size-5 shrink-0 text-primary" aria-hidden="true" />
               <span className="text-sm font-semibold">{option?.text}</span>
             </div>
-            <p className="text-xs text-muted-foreground">{isChangingVote ? "Changing your vote is free. Your previous choice will be replaced." : `Your first vote costs ${VOTE_COST} VT. Changing your choice later is free while the poll is open.`}</p>
+            <p className="text-xs text-muted-foreground">{isSameVote ? "This is already your selected option. You can add a Booster without changing your vote." : isChangingVote ? "Changing your vote is free. Your previous choice will be replaced." : `Your first vote costs ${VOTE_COST} VT. Changing your choice later is free while the poll is open.`}</p>
             <div className="flex flex-col gap-3 rounded-xl border bg-secondary/50 p-3">
               <div className="flex items-center gap-2">
                 <Rocket className="size-4 text-primary" aria-hidden="true" />
@@ -94,8 +95,8 @@ export function VoteConfirmDrawer() {
             </div>
           </div>
           <DrawerFooter>
-            <Button size="lg" onClick={handleConfirm} disabled={isSubmitting || totalCost > vt}>
-              {isSubmitting ? "Saving..." : isChangingVote ? (boostAmount > 0 ? `Update vote · Boost ${boostAmount} VT` : "Update vote") : (boostAmount > 0 ? `Submit vote · Boost ${boostAmount} VT` : "Submit vote")}
+            <Button size="lg" onClick={handleConfirm} disabled={isSubmitting || totalCost > vt || (isSameVote && boostAmount === 0)}>
+              {isSubmitting ? "Saving..." : isSameVote ? `Add Booster · ${boostAmount} VT` : isChangingVote ? (boostAmount > 0 ? `Update vote · Boost ${boostAmount} VT` : "Update vote") : (boostAmount > 0 ? `Submit vote · Boost ${boostAmount} VT` : "Submit vote")}
             </Button>
             <Button variant="ghost" onClick={cancelVote} disabled={isSubmitting}>
               Cancel

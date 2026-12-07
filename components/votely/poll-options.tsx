@@ -79,7 +79,7 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
               <li key={option.id}>
                 <button
                   type="button"
-                  disabled={isMine || isClosed}
+                  disabled={isClosed}
                   onClick={() => requestVote(poll.id, option.id)}
                   aria-label={
                     hasVoted
@@ -88,7 +88,7 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
                   }
                   className={cn(
                     "relative w-full overflow-hidden rounded-xl border bg-card text-left transition-colors",
-                    !isMine && !isClosed && "hover:border-primary/60 active:scale-[0.99]",
+                    !isClosed && "hover:border-primary/60 active:scale-[0.99]",
                     isClosed && "cursor-not-allowed opacity-75",
                     isMine && "border-primary",
                   )}
@@ -152,7 +152,7 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
 
       {!compact && !hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Vote to reveal the results. You can change your vote later.</p>}
       {!compact && isClosed && <p className="px-1 text-[11px] font-medium text-muted-foreground">This poll has closed. Voting and vote changes are no longer available.</p>}
-      {!compact && hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Your vote is counted. Select another option to change it.</p>}
+      {!compact && hasVoted && !isClosed && <p className="px-1 text-[11px] text-muted-foreground">Your vote is counted. Select any option, including your current choice, to change your vote or add a Booster.</p>}
 
       <Drawer open={addOpen} onOpenChange={(open) => { if (!isAdding) setAddOpen(open); }}>
         <DrawerContent>
