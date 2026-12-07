@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, Coins, Tv } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Coins, Minus, Plus, Rocket, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,20 +18,34 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { AD_REWARD, useVotely } from "@/lib/votely/store";
+import { AD_REWARD, VOTE_COST, useVotely } from "@/lib/votely/store";
 import { usePiAuth } from "@/contexts/pi-auth-context";
 import { showPiRewardedAd } from "@/lib/pi-ads";
 import { toast } from "sonner";
 
 export function VoteConfirmDrawer() {
-  const { pendingVote, pollsById, confirmVote, cancelVote } = useVotely();
+  const { pendingVote, pollsById, confirmVote, cancelVote, vt } = useVotely();
+  const [boostAmount, setBoostAmount] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const lastPending = useRef(pendingVote);
   if (pendingVote) lastPending.current = pendingVote;
 
   const shown = pendingVote ?? lastPending.current;
   const poll = shown ? pollsById.get(shown.pollId) : undefined;
+  useEffect(() => {
+    if (pendingVote) setBoostAmount(0);
+  }, [pendingVote?.pollId, pendingVote?.optionId]);
+  const handleConfirm = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try { await confirmVote(boostAmount); }
+    finally { setIsSubmitting(false); }
+  };
   const option = poll?.options.find((o) => o.id === shown?.optionId);
   const isChangingVote = Boolean(poll?.myVote);
+  const baseVoteCost = isChangingVote ? 0 : VOTE_COST;
+  const availableForBooster = Math.max(0, vt - baseVoteCost);
+  const totalCost = baseVoteCost + boostAmount;
 
   return (
     <Drawer open={pendingVote !== null} onOpenChange={(open) => !open && cancelVote()}>
@@ -46,13 +60,44 @@ export function VoteConfirmDrawer() {
               <Check className="size-5 shrink-0 text-primary" aria-hidden="true" />
               <span className="text-sm font-semibold">{option?.text}</span>
             </div>
-            <p className="text-xs text-muted-foreground">{isChangingVote ? "Your previous choice will be replaced with this one." : "Voting is free. You can change your choice later while the poll is open."}</p>
+            <p className="text-xs text-muted-foreground">{isChangingVote ? "Changing your vote is free. Your previous choice will be replaced." : `Your first vote costs ${VOTE_COST} VT. Changing your choice later is free while the poll is open.`}</p>
+            <div className="flex flex-col gap-3 rounded-xl border bg-secondary/50 p-3">
+              <div className="flex items-center gap-2">
+                <Rocket className="size-4 text-primary" aria-hidden="true" />
+                <span className="text-sm font-semibold">Boost this option (optional)</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Button type="button" variant="outline" size="icon" aria-label="Decrease option Booster" disabled={boostAmount <= 0 || isSubmitting} onClick={() => setBoostAmount((value) => Math.max(0, value - 1))}>
+                  <Minus className="size-4" />
+                </Button>
+                <div className="flex min-w-0 flex-1 flex-col items-center">
+                  <span className="text-2xl font-bold tabular-nums">{boostAmount} VT</span>
+                  <span className="text-xs text-muted-foreground">{boostAmount === 0 ? "No Booster selected" : "Added to this option's Booster"}</span>
+                </div>
+                <Button type="button" variant="outline" size="icon" aria-label="Increase option Booster" disabled={isSubmitting || boostAmount >= availableForBooster || boostAmount >= Number.MAX_SAFE_INTEGER} onClick={() => setBoostAmount((value) => value + 1)}>
+                  <Plus className="size-4" />
+                </Button>
+              </div>
+              <div className="flex items-center justify-between border-t pt-2 text-sm">
+                <span className="text-muted-foreground">Your available balance</span>
+                <span className="font-semibold tabular-nums">{vt} VT</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">{isChangingVote ? "Change vote" : `First vote (${VOTE_COST} VT)`}</span>
+                <span className="font-medium tabular-nums">{baseVoteCost} VT</span>
+              </div>
+              <div className="flex items-center justify-between border-t pt-2 text-sm">
+                <span className="font-semibold">Total cost</span>
+                <span className="font-bold tabular-nums">{totalCost} VT</span>
+              </div>
+              <p className="text-xs text-muted-foreground">{isChangingVote ? "Changing your vote is free. Only an optional Booster is charged." : `The first vote costs ${VOTE_COST} VT. An optional Booster is charged in addition.`}</p>
+            </div>
           </div>
           <DrawerFooter>
-            <Button size="lg" onClick={confirmVote}>
-              {isChangingVote ? "Update vote" : "Submit vote"}
+            <Button size="lg" onClick={handleConfirm} disabled={isSubmitting || totalCost > vt}>
+              {isSubmitting ? "Saving..." : isChangingVote ? (boostAmount > 0 ? `Update vote · Boost ${boostAmount} VT` : "Update vote") : (boostAmount > 0 ? `Submit vote · Boost ${boostAmount} VT` : "Submit vote")}
             </Button>
-            <Button variant="ghost" onClick={cancelVote}>
+            <Button variant="ghost" onClick={cancelVote} disabled={isSubmitting}>
               Cancel
             </Button>
           </DrawerFooter>

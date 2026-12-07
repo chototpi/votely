@@ -35,7 +35,8 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
   const canSuggest = !isClosed && (poll.allowUserOptions !== false || isOwner);
   const validContribution = Number.isSafeInteger(boostAmount) && boostAmount >= 1 && boostAmount <= vt;
   const hasMoreOptions = compact && poll.options.length > 4;
-  const visibleOptions = compact && !showAllOptions ? poll.options.slice(0, 4) : poll.options;
+  const rankedOptions = [...poll.options].sort((a, b) => Number(b.booster ?? 0) - Number(a.booster ?? 0));
+  const visibleOptions = compact && !showAllOptions ? rankedOptions.slice(0, 4) : rankedOptions;
 
   async function submitOption() {
     if (isAdding) return;
@@ -108,8 +109,12 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
                     <span className={cn("min-w-0 flex-1 text-pretty text-sm", (isMine || isLeading) && "font-semibold")}>
                       {option.text}
                     </span>
-                    <span className="flex shrink-0 flex-col items-end leading-tight">
-                      {showResults && <><span className="text-sm font-semibold tabular-nums">{percent}%</span><span className="text-xs text-muted-foreground tabular-nums">{formatCount(option.votes)}</span></>}
+                    <span className="flex shrink-0 flex-col items-end gap-0.5 leading-tight">
+                      {showResults && <span className="text-sm font-semibold tabular-nums">{percent}%</span>}
+                      <span className="flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+                        {showResults && <span>{formatCount(option.votes)} votes</span>}
+                        <span className="inline-flex items-center gap-0.5"><Rocket className="size-3" aria-hidden="true" />{formatCount(Number(option.booster ?? 0))} VT</span>
+                      </span>
                     </span>
                   </span>
                 </button>

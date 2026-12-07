@@ -6,7 +6,7 @@ import { usePiAuth } from "@/contexts/pi-auth-context";
 import { clearLegacyPollCaches, createSaver, loadSlices } from "./persist";
 import { CATEGORIES, LIMITS, type ActionResult, type LedgerEntry, type NewPollInput, type Poll, type PollComment, type PollView } from "./types";
 
-export const VOTE_COST = 0;
+export const VOTE_COST = 1;
 export const POST_COST = 1;
 export const AD_REWARD = 1;
 interface Data { vt: number; ledger: LedgerEntry[]; polls: Poll[]; myVotes: Record<string, string>; commentCounts: Record<string, number>; }
@@ -16,7 +16,7 @@ type Status = "loading" | "ready" | "error";
 interface VotelyContextValue {
   status: Status; retryLoad: () => void; me: string; vt: number; ledger: LedgerEntry[]; polls: PollView[]; pollsById: Map<string, PollView>;
   comments: PollComment[]; knownUsers: string[]; rankVersion: number; flash: Flash | null; pendingVote: PendingVote | null;
-  earnPrompt: string | null; adOpen: boolean; requestVote: (pollId: string, optionId: string) => void; confirmVote: () => Promise<void>;
+  earnPrompt: string | null; adOpen: boolean; requestVote: (pollId: string, optionId: string) => void; confirmVote: (boostAmount: number) => Promise<void>;
   cancelVote: () => void; createPoll: (input: NewPollInput) => Promise<ActionResult>; boostPoll: (pollId: string, amount: number) => Promise<ActionResult>; addPollOption: (pollId: string, text: string, boostAmount: number) => Promise<ActionResult>;
   extendPoll: (pollId: string, days: number) => Promise<ActionResult>; addComment: (pollId: string, text: string, parentId: string | null) => ActionResult;
   openAd: () => void; closeAd: () => void; promptEarn: (reason: string) => void; dismissEarnPrompt: () => void; refresh: () => Promise<void>;
@@ -31,7 +31,7 @@ function normalizePoll(row: any): Poll {
     id: String(row.id), question: String(row.title ?? row.question ?? ""), category: ((row.categoryName ?? row.category) && CATEGORIES.includes(row.categoryName ?? row.category) ? (row.categoryName ?? row.category) : "Other"),
     authorName: String(row.authorName ?? "Pioneer"), authorUid: row.authorUid == null ? null : String(row.authorUid), allowUserOptions: row.allowUserOptions == null ? true : Number(row.allowUserOptions) !== 0, createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
     endsAt: Number.isFinite(endsAt) ? endsAt : Date.now(), boost: Number(row.boostAmount ?? row.boost ?? 0),
-    options: (Array.isArray(row.options) ? row.options : []).map((o: any) => ({ id: String(o.id), text: String(o.text), votes: Number(o.votes ?? 0) })),
+    options: (Array.isArray(row.options) ? row.options : []).map((o: any) => ({ id: String(o.id), text: String(o.text), votes: Number(o.votes ?? 0), booster: Math.max(0, Number(o.booster ?? 0)) })),
     description: row.description ?? null, coverImage: row.coverImage ?? row.imageUrl ?? null, youtubeUrl: row.youtubeUrl ?? null, commentCount: Number(row.commentCount ?? 0), resultsVisible: Boolean(row.resultsVisible),
     totalVotes: Math.max(0, Number(row.totalVotes ?? 0)),
   } as Poll;
@@ -213,19 +213,65 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     setPendingVote({ pollId, optionId });
   }, [user, accessToken, login]);
   const cancelVote = useCallback(() => setPendingVote(null), []);
-  const confirmVote = useCallback(async () => {
+  const confirmVote = useCallback(async (boostAmount: number) => {
     if (!pendingVote || !user || !accessToken) return;
-    const selected = pendingVote; setPendingVote(null);
+    const selected = pendingVote;
+    const isChangingVote = Boolean(dataRef.current.myVotes[selected.pollId]);
+    const voteCost = isChangingVote ? 0 : VOTE_COST;
+    const totalCost = voteCost + boostAmount;
+    if (!Number.isSafeInteger(boostAmount) || boostAmount < 0 || !Number.isSafeInteger(totalCost) || totalCost > dataRef.current.vt) {
+      toast.error(isChangingVote
+        ? "Choose a Booster amount within your available VT balance."
+        : `Your first vote costs ${VOTE_COST} VT. Choose a Booster amount within your remaining balance.`);
+      return;
+    }
+    setPendingVote(null);
+    const idempotencyKey = crypto.randomUUID();
     try {
-      const response = await fetch("/api/votely/votes", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ uid: user.uid, accessToken, pollId: selected.pollId, optionId: selected.optionId }) });
+      const response = await fetch("/api/votely/votes", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ uid: user.uid, accessToken, pollId: selected.pollId, optionId: selected.optionId, boostAmount, idempotencyKey }),
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) throw new Error(result.message || result.error || "Unable to save your vote.");
       const current = dataRef.current;
-      const polls = current.polls.map((poll) => poll.id !== selected.pollId ? poll : { ...poll, options: poll.options.map((option) => ({ ...option, votes: Number(result.options?.find((item: any) => String(item.id) === option.id)?.votes ?? option.votes) })) });
-      setCurrent({ ...current, polls, myVotes: { ...current.myVotes, [selected.pollId]: String(result.myVote) } });
-      toast.success("Your vote is saved. Results are now visible.");
+      const resultById = new Map((Array.isArray(result.options) ? result.options : []).map((item: any) => [String(item.id), item]));
+      const polls = current.polls.map((poll) => poll.id !== selected.pollId ? poll : {
+        ...poll,
+        options: poll.options.map((option) => {
+          const updated = resultById.get(option.id) as any;
+          return updated ? { ...option, votes: Number(updated.votes ?? option.votes), booster: Math.max(0, Number(updated.booster ?? option.booster ?? 0)) } : option;
+        }),
+        totalVotes: Number(result.totalVotes ?? poll.totalVotes ?? 0),
+      });
+      const balance = Number(result.vt?.balanceAfter);
+      const debited = Number(result.vt?.debited ?? 0);
+      if (Number.isSafeInteger(balance) && balance >= 0 && Number.isSafeInteger(debited) && debited > 0) {
+        const selectedPoll = current.polls.find((poll) => poll.id === selected.pollId);
+        const selectedOption = selectedPoll?.options.find((option) => option.id === selected.optionId);
+        const label = [
+          !isChangingVote ? `First vote: ${VOTE_COST} VT` : "",
+          boostAmount > 0 ? `Option Booster: ${selectedOption?.text ?? "Poll option"}` : "",
+        ].filter(Boolean).join(" · ");
+        commitWallet({
+          ...current,
+          vt: balance,
+          ledger: [{ id: newId("tx"), kind: "spend", amount: debited, label, at: Date.now() }, ...current.ledger].slice(0, LIMITS.maxLedger),
+          polls,
+          myVotes: { ...current.myVotes, [selected.pollId]: String(result.myVote) },
+        });
+      } else {
+        if (Number.isSafeInteger(balance) && balance >= 0) {
+          commitWallet({ ...current, vt: balance, polls, myVotes: { ...current.myVotes, [selected.pollId]: String(result.myVote) } });
+        } else {
+          setCurrent({ ...current, polls, myVotes: { ...current.myVotes, [selected.pollId]: String(result.myVote) } });
+        }
+      }
+      if (boostAmount > 0) toast.success(`Your vote is saved${!isChangingVote ? ` (${VOTE_COST} VT)` : ""} and ${boostAmount} VT Booster added to this option.`);
+      else if (!isChangingVote) toast.success(`Your first vote is saved. ${VOTE_COST} VT has been deducted.`);
+      else toast.success("Your vote has been changed for free.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to save your vote."); }
-  }, [pendingVote, user, accessToken, setCurrent]);
+  }, [pendingVote, user, accessToken, setCurrent, commitWallet]);
 
   const createPoll = useCallback(async (input: NewPollInput): Promise<ActionResult> => {
     if (!user) { toast("Sign in with Pi to create a poll."); void login(); return { ok: false, reason: "Please sign in with Pi first." }; }

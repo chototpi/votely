@@ -31,6 +31,7 @@ export interface PollOption {
   id: string;
   text: string;
   votes: number;
+  booster?: number;
 }
 
 export interface Poll {
