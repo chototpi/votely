@@ -31,6 +31,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
   const parsedBoostAmount = Number(boostAmount);
   const validBoostAmount = Number.isSafeInteger(parsedBoostAmount) && parsedBoostAmount > 0 && parsedBoostAmount <= vt;
   const [boosting, setBoosting] = useState(false);
+  const [extending, setExtending] = useState(false);
   const poll = pollsById.get(pollId);
 
   if (!poll) {
@@ -48,9 +49,15 @@ export function PollDetail({ pollId }: { pollId: string }) {
   const isOwn = poll.authorName === me;
   const votedOption = poll.options.find((o) => o.id === poll.myVote);
 
-  function handleExtend() {
-    const result = extendPoll(pollId, extensionDays);
-    if (!result.ok && result.reason !== "Not enough VT.") toast.error(result.reason);
+  async function handleExtend() {
+    if (extending) return;
+    setExtending(true);
+    try {
+      const result = await extendPoll(pollId, extensionDays);
+      if (!result.ok) toast.error(result.reason);
+    } finally {
+      setExtending(false);
+    }
   }
 
 
@@ -103,7 +110,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
               {poll.category}
             </span>
           )}
-          <h2 className="font-heading text-lg font-bold leading-snug text-balance sm:text-xl">{poll.question}</h2>
+          <h1 className="font-heading text-xl font-bold leading-snug text-balance">{poll.question}</h1>
         </div>
 
         {poll.galleryImages && poll.galleryImages.length > 0 && (
@@ -138,7 +145,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
               <select aria-label="Extra days" value={extensionDays} onChange={(event) => setExtensionDays(Number(event.target.value))} className="h-9 flex-1 rounded-md border bg-background px-3 text-sm">
                 {[1, 2, 3, 7, 14, 30].map((days) => <option key={days} value={days}>{days} {days === 1 ? "day" : "days"} · {days} VT</option>)}
               </select>
-              <Button size="sm" onClick={handleExtend} disabled={vt < extensionDays}>Extend</Button>
+              <Button size="sm" onClick={handleExtend} disabled={extending || vt < extensionDays}>{extending ? "Extending..." : "Extend"}</Button>
             </div>
           </section>
         )}

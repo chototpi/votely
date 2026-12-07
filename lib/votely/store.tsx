@@ -18,7 +18,7 @@ interface VotelyContextValue {
   comments: PollComment[]; knownUsers: string[]; rankVersion: number; flash: Flash | null; pendingVote: PendingVote | null;
   earnPrompt: string | null; adOpen: boolean; requestVote: (pollId: string, optionId: string) => void; confirmVote: () => Promise<void>;
   cancelVote: () => void; createPoll: (input: NewPollInput) => Promise<ActionResult>; boostPoll: (pollId: string, amount: number) => Promise<ActionResult>; addPollOption: (pollId: string, text: string, boostAmount: number) => Promise<ActionResult>;
-  extendPoll: (pollId: string, days: number) => ActionResult; addComment: (pollId: string, text: string, parentId: string | null) => ActionResult;
+  extendPoll: (pollId: string, days: number) => Promise<ActionResult>; addComment: (pollId: string, text: string, parentId: string | null) => ActionResult;
   openAd: () => void; closeAd: () => void; promptEarn: (reason: string) => void; dismissEarnPrompt: () => void; refresh: () => Promise<void>;
 }
 const VotelyContext = createContext<VotelyContextValue | undefined>(undefined);
@@ -355,7 +355,56 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
     }
   }, [user, accessToken, login, commitWallet, loadPolls]);
 
-  const extendPoll = useCallback((_id: string, _days: number) => unavailableAction(), [unavailableAction]);
+  const extendPoll = useCallback(async (pollId: string, days: number): Promise<ActionResult> => {
+    if (!user || !accessToken) {
+      toast("Sign in with Pi to extend a poll.");
+      if (!user) void login();
+      return { ok: false, reason: "Please sign in with Pi first." };
+    }
+    if (!/^\d{1,20}$/.test(pollId) || !Number.isSafeInteger(days) || days < 1 || days > 30) {
+      return { ok: false, reason: "Choose a valid extension between 1 and 30 days." };
+    }
+    const currentPoll = dataRef.current.polls.find((poll) => poll.id === pollId);
+    if (!currentPoll || currentPoll.authorUid !== user.uid) {
+      return { ok: false, reason: "Only the poll creator can extend this poll." };
+    }
+    try {
+      const response = await fetch("/api/votely/polls/extend", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ uid: user.uid, accessToken, pollId, days, idempotencyKey: crypto.randomUUID() }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true || !result.poll) {
+        if (result.error === "INSUFFICIENT_VT") setEarnPrompt(`Extending this poll by ${days} day${days === 1 ? "" : "s"} requires ${days} VT. Earn VT before trying again.`);
+        return { ok: false, reason: result.message || result.error || "Unable to extend this poll." };
+      }
+      const balance = Number(result.vt?.balanceAfter);
+      const endsAt = new Date(result.poll.endsAt).getTime();
+      const current = dataRef.current;
+      const polls = current.polls.map((poll) => poll.id === pollId && Number.isFinite(endsAt)
+        ? { ...poll, endsAt }
+        : poll);
+      commitWallet({
+        ...current,
+        polls,
+        ...(Number.isSafeInteger(balance) && balance >= 0 ? {
+          vt: balance,
+          ledger: [{ id: newId("tx"), kind: "spend" as const, amount: days, label: `Extended poll #${pollId} by ${days} day${days === 1 ? "" : "s"}`, at: Date.now() }, ...current.ledger].slice(0, LIMITS.maxLedger),
+        } : {}),
+      });
+      try {
+        await loadPolls();
+      } catch (refreshError) {
+        console.warn("[Votely] Poll extended, but feed refresh failed", refreshError);
+      }
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("votely:wallet-refresh"));
+      toast.success(`Poll extended by ${days} day${days === 1 ? "" : "s"}. ${days} VT deducted.`);
+      return { ok: true, id: pollId };
+    } catch (error) {
+      console.error("[Votely] Extend poll failed", error);
+      return { ok: false, reason: "Unable to connect to Votely. Please try again." };
+    }
+  }, [user, accessToken, login, commitWallet, loadPolls]);
   const addComment = useCallback((_id: string, _text: string, _parent: string | null) => unavailableAction(), [unavailableAction]);
   const refresh = useCallback(async () => { await loadPolls(); setRankVersion((v) => v + 1); }, [loadPolls]);
 
