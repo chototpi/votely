@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const BACKEND_URL = process.env.VOTELY_BACKEND_URL || "https://chototpi.site/register-backend";
+const BACKEND_URL = process.env.VOTELY_BACKEND_URL || "https://api.onlypi.me/server";
 const SERVICE_SECRET = process.env.VOTELY_SERVICE_SECRET;
 
 export async function POST(request: NextRequest) {
