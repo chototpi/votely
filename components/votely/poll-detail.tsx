@@ -110,7 +110,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
               {poll.category}
             </span>
           )}
-          <h2 className="font-heading text-xl font-bold leading-snug text-balance">{poll.question}</h2>
+          <h1 className="font-heading text-xl font-bold leading-snug text-balance">{poll.question}</h1>
         </div>
 
         {poll.galleryImages && poll.galleryImages.length > 0 && (

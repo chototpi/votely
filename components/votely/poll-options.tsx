@@ -113,7 +113,7 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
                       {showResults && <span className="text-sm font-semibold tabular-nums">{percent}%</span>}
                       <span className="flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
                         {showResults && <span>{formatCount(option.votes)} votes</span>}
-                        <span className="inline-flex items-center gap-0.5"><Rocket className="size-3" aria-hidden="true" />{formatCount(Number(option.booster ?? 0))} VT</span>
+                        {hasVoted && <span className="inline-flex items-center gap-0.5"><Rocket className="size-3" aria-hidden="true" />{formatCount(Number(option.booster ?? 0))} VT</span>}
                       </span>
                     </span>
                   </span>
