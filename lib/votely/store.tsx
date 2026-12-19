@@ -460,12 +460,13 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
   const polls = useMemo<PollView[]>(() => data.polls.map((poll) => {
     const myVote = data.myVotes[poll.id] ?? null;
     const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
-    const resultsVisible = Boolean(myVote);
     const now = Date.now();
+    const isClosed = poll.endsAt <= now;
+    const resultsVisible = Boolean(myVote) || isClosed;
     const options = poll.options.map((option) => ({ ...option, percent: resultsVisible && total > 0 ? Math.round(option.votes / total * 100) : 0 }));
     const commentCount = data.commentCounts[poll.id] ?? 0;
     const ageHours = (now - poll.createdAt) / 3_600_000;
-    return { ...poll, options, total: Math.max(0, Number(poll.totalVotes ?? total)), myVote, commentCount, isClosed: poll.endsAt <= now, daysRemaining: Math.max(0, Math.ceil((poll.endsAt - now) / 86_400_000)), score: total + commentCount * 4 + poll.boost * 40 + Math.max(0, 72 - ageHours) * 3 + Math.max(0, 12 - ageHours) * 150 };
+    return { ...poll, options, total: Math.max(0, Number(poll.totalVotes ?? total)), myVote, commentCount, isClosed, daysRemaining: Math.max(0, Math.ceil((poll.endsAt - now) / 86_400_000)), score: total + commentCount * 4 + poll.boost * 40 + Math.max(0, 72 - ageHours) * 3 + Math.max(0, 12 - ageHours) * 150 };
   }), [data]);
   const pollsById = useMemo(() => new Map(polls.map((p) => [p.id, p])), [polls]);
   const knownUsers = useMemo(() => Array.from(new Set(polls.map((p) => p.authorName))), [polls]);

@@ -51,7 +51,7 @@ export interface Poll {
   description?: string | null;
   commentCount?: number;
   resultsVisible?: boolean;
-  /** Public aggregate count; option-level results remain hidden until the viewer votes. */
+  /** Public aggregate count; option-level results are hidden during active polls until the viewer votes, then public after closure. */
   totalVotes?: number;
 }
 
