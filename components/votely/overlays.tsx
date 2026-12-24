@@ -62,6 +62,26 @@ export function VoteConfirmDrawer() {
               <span className="text-sm font-semibold">{option?.text}</span>
             </div>
             <p className="text-xs text-muted-foreground">{isSameVote ? "This is already your selected option. You can add a Booster without changing your vote." : isChangingVote ? "Changing your vote is free. Your previous choice will be replaced." : `Your first vote costs ${VOTE_COST} VT. Changing your choice later is free while the poll is open.`}</p>
+            <div className="flex flex-col gap-2 rounded-xl border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Option boost overview</span>
+                <span className="text-[11px] text-muted-foreground">Current VT boost</span>
+              </div>
+              <div className="flex flex-col gap-2">
+                {(poll?.options ?? []).map((item) => {
+                  const isSelected = item.id === shown?.optionId;
+                  const currentBoost = Math.max(0, Number(item.booster ?? 0));
+                  return (
+                    <div key={item.id} className={`flex items-center gap-2 rounded-lg px-2 py-2 ${isSelected ? "bg-primary/10 ring-1 ring-primary/40" : "bg-secondary/40"}`}>
+                      <span className="min-w-0 flex-1 text-sm">{item.text}</span>
+                      {currentBoost > 0 && <Rocket className="size-3.5 shrink-0 text-primary" aria-label="Sponsored option" />}
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">{currentBoost.toLocaleString()} VT</span>
+                      {isSelected && <Check className="size-4 shrink-0 text-primary" aria-label="Selected option" />}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
             <div className="flex flex-col gap-3 rounded-xl border bg-secondary/50 p-3">
               <div className="flex items-center gap-2">
                 <Rocket className="size-4 text-primary" aria-hidden="true" />
@@ -78,10 +98,6 @@ export function VoteConfirmDrawer() {
                 <Button type="button" variant="outline" size="icon" aria-label="Increase option Booster" disabled={isSubmitting || boostAmount >= availableForBooster || boostAmount >= Number.MAX_SAFE_INTEGER} onClick={() => setBoostAmount((value) => value + 1)}>
                   <Plus className="size-4" />
                 </Button>
-              </div>
-              <div className="flex items-center justify-between border-t pt-2 text-sm">
-                <span className="text-muted-foreground">Current option boost</span>
-                <span className="font-semibold tabular-nums">{Number(option?.booster ?? 0).toLocaleString()} VT</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Boost after this action</span>
