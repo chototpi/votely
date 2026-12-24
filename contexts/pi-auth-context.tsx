@@ -106,7 +106,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
         await initializePiSDK();
         if (!window.Pi) throw new Error("The Pi SDK is not ready in Pi Browser.");
         const result: PiAuthResult = await window.Pi.authenticate(
-          ["username", "payments"],
+          ["username", "payments", "in_app_notifications"],
           (payment) => console.warn("[Votely] Incomplete Pi payment:", payment),
         );
         await acceptToken(result.accessToken);
