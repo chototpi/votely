@@ -22,7 +22,7 @@ function PollRow({ poll }: { poll: PollView }) {
           <span className="text-sm font-medium text-pretty">{poll.question}</span>
           <span className="text-xs text-muted-foreground">
             {poll.category ? `${poll.category} · ` : ""}
-            {pluralize(poll.total, "vote")} · by {poll.authorName}
+            {pluralize(poll.uniqueVoters ?? poll.total, "unique voter")} · by {poll.authorName}
           </span>
         </div>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -382,7 +382,11 @@ export function WalletView() {
           <li className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Create a poll</span><span className="font-semibold">{POST_COST} VT</span></li>
           <li className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Boost a poll</span><span className="font-semibold">1 VT each</span></li>
         </ul>
-        <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">VT is an in-app utility point used within Votely. It is non-transferable and cannot be withdrawn or redeemed for cash.</p>
+        <div className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+          <p>VT is a Votely in-app utility point. You can earn VT through verified Pi Ad Network rewarded ads or purchase VT with Pi on Pi Mainnet through Pi SDK User-to-App payments.</p>
+          <p className="mt-2">Buying or earning VT does not grant extra votes. Each account can have only one vote per poll; VT Boost is tracked separately and never increases vote totals or unique voter counts.</p>
+          <p className="mt-2">VT is non-transferable and cannot be withdrawn or redeemed for cash.</p>
+        </div>
       </section>
 
       <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
