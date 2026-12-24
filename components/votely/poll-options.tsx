@@ -111,11 +111,11 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5 leading-tight">
                       {showResults && (
-                        <span className="text-sm font-semibold tabular-nums">
+                        <span className="text-xs font-normal tabular-nums">
                           {percent}% ({formatCount(option.votes)} votes)
                         </span>
                       )}
-                      <span className="min-h-[14px] text-[10px] font-medium leading-tight text-primary">
+                      <span className="min-h-[14px] text-[10px] font-normal leading-tight text-primary">
                         {Number(option.booster ?? 0) > 0 ? "Sponsored" : ""}
                       </span>
                     </span>
