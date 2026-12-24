@@ -80,6 +80,14 @@ export function VoteConfirmDrawer() {
                 </Button>
               </div>
               <div className="flex items-center justify-between border-t pt-2 text-sm">
+                <span className="text-muted-foreground">Current option boost</span>
+                <span className="font-semibold tabular-nums">{Number(option?.booster ?? 0).toLocaleString()} VT</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Boost after this action</span>
+                <span className="font-semibold tabular-nums">{(Number(option?.booster ?? 0) + boostAmount).toLocaleString()} VT</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Your available balance</span>
                 <span className="font-semibold tabular-nums">{vt} VT</span>
               </div>

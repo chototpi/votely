@@ -53,6 +53,8 @@ export interface Poll {
   resultsVisible?: boolean;
   /** Public aggregate count; option-level results are hidden during active polls until the viewer votes, then public after closure. */
   totalVotes?: number;
+  /** Number of distinct accounts that have submitted a vote in this poll. */
+  uniqueVoters?: number;
 }
 
 export interface PollComment {

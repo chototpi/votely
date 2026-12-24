@@ -77,7 +77,7 @@ export function PollCard({ poll }: { poll: PollView }) {
       <footer className="flex items-center justify-between gap-3 border-t pt-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Vote className="size-3.5" aria-hidden="true" />
-          {pluralize(poll.total, "vote")}
+          {pluralize(poll.uniqueVoters ?? poll.total, "unique voter")}
           {poll.myVote ? " · You voted" : ""}
         </span>
         <button

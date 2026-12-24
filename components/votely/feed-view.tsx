@@ -266,7 +266,7 @@ export function FeedView() {
                   <span className="font-heading text-lg font-bold text-primary/50">0{index + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 block text-sm font-semibold">{poll.question}</span>
-                    <span className="mt-1 block text-xs text-muted-foreground">{poll.total.toLocaleString()} votes · {poll.category ?? "General"}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{(poll.uniqueVoters ?? poll.total).toLocaleString()} unique voters · {poll.category ?? "General"}</span>
                   </span>
                   <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
                 </button>

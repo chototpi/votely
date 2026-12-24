@@ -34,6 +34,7 @@ function normalizePoll(row: any): Poll {
     options: (Array.isArray(row.options) ? row.options : []).map((o: any) => ({ id: String(o.id), text: String(o.text), votes: Number(o.votes ?? 0), booster: Math.max(0, Number(o.booster ?? 0)) })),
     description: row.description ?? null, coverImage: row.coverImage ?? row.imageUrl ?? null, youtubeUrl: row.youtubeUrl ?? null, commentCount: Number(row.commentCount ?? 0), resultsVisible: Boolean(row.resultsVisible),
     totalVotes: Math.max(0, Number(row.totalVotes ?? 0)),
+    uniqueVoters: Math.max(0, Number(row.uniqueVoters ?? row.totalVotes ?? 0)),
   } as Poll;
 }
 export function VotelyProvider({ children }: { children: ReactNode }) {
@@ -244,6 +245,7 @@ export function VotelyProvider({ children }: { children: ReactNode }) {
           return updated ? { ...option, votes: Number(updated.votes ?? option.votes), booster: Math.max(0, Number(updated.booster ?? option.booster ?? 0)) } : option;
         }),
         totalVotes: Number(result.totalVotes ?? poll.totalVotes ?? 0),
+        uniqueVoters: Number(result.uniqueVoters ?? poll.uniqueVoters ?? result.totalVotes ?? poll.totalVotes ?? 0),
       });
       const balance = Number(result.vt?.balanceAfter);
       const debited = Number(result.vt?.debited ?? 0);

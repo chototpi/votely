@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Minus, Plus, PlusCircle, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   Drawer,
@@ -109,12 +110,10 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
                     <span className={cn("min-w-0 flex-1 text-pretty text-sm", (isMine || isLeading) && "font-semibold")}>
                       {option.text}
                     </span>
+                    {Number(option.booster ?? 0) > 0 && <Badge variant="secondary" className="shrink-0 text-[10px]">Sponsored</Badge>}
                     <span className="flex shrink-0 flex-col items-end gap-0.5 leading-tight">
                       {showResults && <span className="text-sm font-semibold tabular-nums">{percent}%</span>}
-                      <span className="flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
-                        {showResults && <span>{formatCount(option.votes)} votes</span>}
-                        {hasVoted && <span className="inline-flex items-center gap-0.5"><Rocket className="size-3" aria-hidden="true" />{formatCount(Number(option.booster ?? 0))} VT</span>}
-                      </span>
+                      {showResults && <span className="text-[11px] text-muted-foreground tabular-nums">{formatCount(option.votes)} votes</span>}
                     </span>
                   </span>
                 </button>

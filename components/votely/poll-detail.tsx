@@ -124,7 +124,7 @@ export function PollDetail({ pollId }: { pollId: string }) {
 
 
         <div className="flex flex-col gap-1 text-sm text-muted-foreground" aria-live="polite">
-          <span className="font-medium text-foreground">{pluralize(poll.total, "vote")} so far</span>
+          <span className="font-medium text-foreground">{pluralize(poll.uniqueVoters ?? poll.total, "unique voter")}</span>
           {votedOption ? (
             <span>You voted for &ldquo;{votedOption.text}&rdquo;.</span>
           ) : (
