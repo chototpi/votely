@@ -109,10 +109,15 @@ export function PollOptions({ poll, compact = false }: { poll: PollView; compact
                     <span className={cn("min-w-0 flex-1 text-pretty text-sm", (isMine || isLeading) && "font-semibold")}>
                       {option.text}
                     </span>
-                    {Number(option.booster ?? 0) > 0 && <Rocket className="size-4 shrink-0 text-primary" aria-label="Sponsored option" title="Sponsored option" />}
                     <span className="flex shrink-0 flex-col items-end gap-0.5 leading-tight">
-                      {showResults && <span className="text-sm font-semibold tabular-nums">{percent}%</span>}
-                      {showResults && <span className="text-[11px] text-muted-foreground tabular-nums">{formatCount(option.votes)} votes</span>}
+                      {showResults && (
+                        <span className="text-sm font-semibold tabular-nums">
+                          {percent}% ({formatCount(option.votes)} votes)
+                        </span>
+                      )}
+                      <span className="min-h-[14px] text-[10px] font-medium leading-tight text-primary">
+                        {Number(option.booster ?? 0) > 0 ? "Sponsored" : ""}
+                      </span>
                     </span>
                   </span>
                 </button>

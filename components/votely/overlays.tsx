@@ -50,13 +50,13 @@ export function VoteConfirmDrawer() {
 
   return (
     <Drawer open={pendingVote !== null} onOpenChange={(open) => !open && cancelVote()}>
-      <DrawerContent>
-        <div className="mx-auto w-full max-w-xl">
-          <DrawerHeader>
+      <DrawerContent className="h-[90dvh] max-h-[90dvh] overflow-hidden">
+        <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col overflow-hidden">
+          <DrawerHeader className="shrink-0">
             <DrawerTitle>{isSameVote ? "Boost your selected option" : isChangingVote ? "Change your vote" : "Confirm your vote"}</DrawerTitle>
             <DrawerDescription>{poll?.question}</DrawerDescription>
           </DrawerHeader>
-          <div className="flex flex-col gap-3 px-4">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 [touch-action:pan-y]">
             <div className="flex items-center gap-3 rounded-xl border border-primary bg-primary/10 p-3">
               <Check className="size-5 shrink-0 text-primary" aria-hidden="true" />
               <span className="text-sm font-semibold">{option?.text}</span>
@@ -118,7 +118,7 @@ export function VoteConfirmDrawer() {
               <p className="text-xs text-muted-foreground">{isChangingVote ? "Changing your vote is free. Only an optional Booster is charged." : `The first vote costs ${VOTE_COST} VT. An optional Booster is charged in addition.`}</p>
             </div>
           </div>
-          <DrawerFooter>
+          <DrawerFooter className="shrink-0 border-t bg-background pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <Button size="lg" onClick={handleConfirm} disabled={isSubmitting || totalCost > vt || (isSameVote && boostAmount === 0)}>
               {isSubmitting ? "Saving..." : isSameVote ? `Add Booster · ${boostAmount} VT` : isChangingVote ? (boostAmount > 0 ? `Update vote · Boost ${boostAmount} VT` : "Update vote") : (boostAmount > 0 ? `Submit vote · Boost ${boostAmount} VT` : "Submit vote")}
             </Button>
